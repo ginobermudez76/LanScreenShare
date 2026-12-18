@@ -78,6 +78,7 @@ cuando cada capacidad tenga su fase.
 | `Core/Security/JsonPairedDeviceStore.cs` | `device_trust_json_store` (adapter) | Portado | Mismo JSON PascalCase que .NET, escrituras atómicas, respaldo de archivos corruptos y `DateTime` ISO-8601 interoperable. |
 | `Core/Display/VirtualDisplayCoordinator.cs` | `wireless_display_app::coordinator` | Portado | Máquina de estados síncrona; heartbeat y timeout de reconexión se devuelven como eventos que ejecuta el runtime. |
 | `Network/Streaming/StreamConnectionHelper.cs` (async) | `network_transport::async_json_frame` | Portado | Framing sobre `AsyncRead`/`AsyncWrite` con `tokio`; probado con `tokio::io::duplex` sin sockets. |
+| `Network/Security/TlsConfigurationHelper.cs` (validación) | `network_transport::tls` | Portado (núcleo) | Reglas ADR-001 §7: vigencia, fuerza de clave RSA/ECDSA, EKU, huella `SHA256:HEX` y autorización vía puerto `PeerTrustPolicy`; la configuración rustls será el adaptador. |
 
 ## Pendiente (no portado todavía)
 
@@ -96,7 +97,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (177 pruebas en este corte).
+- `cargo test --workspace` (188 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.

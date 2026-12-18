@@ -5,3 +5,4 @@
 
 pub mod async_json_frame;
 pub mod json_frame;
+pub mod tls;
