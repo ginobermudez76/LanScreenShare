@@ -22,6 +22,7 @@ members = [
     "contexts/wireless_display/app",
     "contexts/wireless_display/adapters/network",
     "contexts/device_discovery/domain",
+    "contexts/device_discovery/adapters/network",
 ]
 
 [workspace.package]
@@ -39,6 +40,7 @@ audio_domain = { path = "contexts/audio/domain" }
 remote_control_domain = { path = "contexts/remote_control/domain" }
 screen_sharing_domain = { path = "contexts/screen_sharing/domain" }
 wireless_display_domain = { path = "contexts/wireless_display/domain" }
+device_discovery_domain = { path = "contexts/device_discovery/domain" }
 file_transfer_domain = { path = "contexts/file_transfer/domain" }
 sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }

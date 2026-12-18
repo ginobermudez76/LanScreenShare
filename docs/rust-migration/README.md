@@ -42,6 +42,8 @@ contexts/
       network/                 signaling JSON del puerto 5005
   device_discovery/
     domain/                    DeviceInfo y reglas del datagrama UDP
+    adapters/
+      network/                 sockets UDP de discovery (puerto 5000)
 ```
 
 Los codecs de protocolo viven en el `domain` de su contexto porque son
@@ -86,6 +88,7 @@ cuando cada capacidad tenga su fase.
 | `Network/Security/DisplayControlPacketProtocol.cs` (LSDC) | `wireless_display_domain::control_packet` | Portado | Header BE de 28 bytes + payload JSON con límite de 4 KiB. |
 | `Core/Models/DeviceInfo.cs` (`DeviceInfo`, `DeviceCapabilities`) | `device_discovery_domain::device_info` | Portado | Sin `INotifyPropertyChanged` ni textos UI (van a Flutter). |
 | `Network/DiscoveryService.cs` (lógica pura) | `device_discovery_domain::discovery` | Portado | Formatos de payload, filtro de auto-mensajes, IPv4 elegible y cálculo de broadcast; los sockets quedan para el adaptador. |
+| `Network/DiscoveryService.cs` (sockets) | `device_discovery_network::udp` | Portado | Sockets UDP de tokio, anuncios de host/pantalla y listener que filtra datagramas. |
 | `Core/Security/JsonPairedDeviceStore.cs` | `device_trust_json_store` (adapter) | Portado | Mismo JSON PascalCase que .NET, escrituras atómicas, respaldo de archivos corruptos y `DateTime` ISO-8601 interoperable. |
 | `Core/Display/VirtualDisplayCoordinator.cs` | `wireless_display_app::coordinator` | Portado | Máquina de estados síncrona; heartbeat y timeout de reconexión se devuelven como eventos que ejecuta el runtime. |
 | `Network/Streaming/StreamConnectionHelper.cs` (async) | `network_transport::async_json_frame` | Portado | Framing sobre `AsyncRead`/`AsyncWrite` con `tokio`; probado con `tokio::io::duplex` sin sockets. |
@@ -119,7 +122,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (251 pruebas en este corte).
+- `cargo test --workspace` (255 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
