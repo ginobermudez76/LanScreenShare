@@ -100,7 +100,7 @@ impl Default for InputEventType {
 }
 
 /// Mouse button carried by an input event.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RemoteMouseButton(u8);
 
 impl RemoteMouseButton {

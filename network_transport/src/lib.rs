@@ -1,0 +1,6 @@
+//! Generic network transport mechanisms.
+//!
+//! Framing and byte-level helpers shared by every channel. No permissions,
+//! no session rules, no business models: those live in their bounded context.
+
+pub mod json_frame;

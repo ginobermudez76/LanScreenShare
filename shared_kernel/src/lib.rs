@@ -5,4 +5,6 @@
 
 pub mod channel;
 pub mod clock;
+pub mod dotnet_guid;
+pub mod hex;
 pub mod ids;

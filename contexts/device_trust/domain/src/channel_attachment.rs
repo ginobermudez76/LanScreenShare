@@ -11,12 +11,12 @@
 //! 36      channel byte (1 video, 2 audio, 3 remote control, 4 file transfer)
 //! ```
 //!
-//! The session id uses the .NET `Guid.ToByteArray()` layout, which stores the
-//! first three groups little-endian. This module converts to and from the
-//! canonical text form so interop with the .NET binaries is exact.
+//! The session id uses the .NET `Guid.ToByteArray()` layout; see
+//! [`shared_kernel::dotnet_guid`].
 
 use shared_kernel::channel::ChannelType;
 use shared_kernel::ids::{AttachmentTokenId, SessionId};
+use shared_kernel::{dotnet_guid, hex};
 
 /// Magic of the attachment frame ("LSAT").
 pub const MAGIC: u32 = 0x4C53_4154;
@@ -93,10 +93,10 @@ impl std::error::Error for AttachmentMessageError {}
 pub fn serialize(
     payload: &ChannelAttachmentPayload,
 ) -> Result<[u8; MESSAGE_SIZE], AttachmentMessageError> {
-    let guid = parse_dotnet_guid(payload.session_id.as_str())
+    let guid = dotnet_guid::parse(payload.session_id.as_str())
         .ok_or(AttachmentMessageError::InvalidSessionGuid)?;
     let token =
-        hex_decode(payload.token_id.as_str()).ok_or(AttachmentMessageError::InvalidTokenHex)?;
+        hex::decode(payload.token_id.as_str()).ok_or(AttachmentMessageError::InvalidTokenHex)?;
     if token.len() != 16 {
         return Err(AttachmentMessageError::InvalidTokenLength {
             expected: 16,
@@ -137,8 +137,8 @@ pub fn try_deserialize(data: &[u8]) -> Result<ChannelAttachmentPayload, Attachme
             expected: MESSAGE_SIZE,
             actual: data.len(),
         })?;
-    let session_id = SessionId::new(format_dotnet_guid(&guid));
-    let token_id = AttachmentTokenId::new(hex_encode_lower(&data[20..36]));
+    let session_id = SessionId::new(dotnet_guid::format(&guid));
+    let token_id = AttachmentTokenId::new(hex::encode_lower(&data[20..36]));
     let channel =
         channel_from_byte(data[36]).ok_or(AttachmentMessageError::UnknownChannelByte(data[36]))?;
 
@@ -168,103 +168,6 @@ fn channel_from_byte(byte: u8) -> Option<ChannelType> {
     }
 }
 
-/// Parses a .NET GUID text form (`N`, `D`, `B` or `P`) into its canonical
-/// 16 bytes. The `X` form is not supported.
-fn parse_dotnet_guid(value: &str) -> Option<[u8; 16]> {
-    let trimmed = value.trim();
-    let inner = trimmed
-        .strip_prefix('{')
-        .and_then(|rest| rest.strip_suffix('}'))
-        .or_else(|| {
-            trimmed
-                .strip_prefix('(')
-                .and_then(|rest| rest.strip_suffix(')'))
-        })
-        .unwrap_or(trimmed);
-
-    let joined = if inner.len() == 36 {
-        let groups: Vec<&str> = inner.split('-').collect();
-        let lengths: Vec<usize> = groups.iter().map(|group| group.len()).collect();
-        if lengths != [8, 4, 4, 4, 12] {
-            return None;
-        }
-        groups.concat()
-    } else if inner.len() == 32 {
-        inner.to_owned()
-    } else {
-        return None;
-    };
-
-    let canonical = hex_decode(&joined)?;
-    let canonical: [u8; 16] = canonical.try_into().ok()?;
-
-    // .NET stores Data1/Data2/Data3 little-endian on the wire.
-    Some([
-        canonical[3],
-        canonical[2],
-        canonical[1],
-        canonical[0],
-        canonical[5],
-        canonical[4],
-        canonical[7],
-        canonical[6],
-        canonical[8],
-        canonical[9],
-        canonical[10],
-        canonical[11],
-        canonical[12],
-        canonical[13],
-        canonical[14],
-        canonical[15],
-    ])
-}
-
-/// Formats canonical 16 bytes as the .NET GUID `D` form (lowercase).
-fn format_dotnet_guid(wire: &[u8; 16]) -> String {
-    use std::fmt::Write;
-
-    let canonical = [
-        wire[3], wire[2], wire[1], wire[0], wire[5], wire[4], wire[7], wire[6], wire[8], wire[9],
-        wire[10], wire[11], wire[12], wire[13], wire[14], wire[15],
-    ];
-
-    let mut formatted = String::with_capacity(36);
-    for (index, byte) in canonical.iter().enumerate() {
-        if matches!(index, 4 | 6 | 8 | 10) {
-            formatted.push('-');
-        }
-        let _ = write!(formatted, "{byte:02x}");
-    }
-    formatted
-}
-
-fn hex_decode(value: &str) -> Option<Vec<u8>> {
-    if value.len() % 2 != 0 {
-        return None;
-    }
-    let bytes = value.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len() / 2);
-    for pair in bytes.chunks_exact(2) {
-        let high = char::from(pair[0]).to_digit(16)?;
-        let low = char::from(pair[1]).to_digit(16)?;
-        let Ok(byte) = u8::try_from((high << 4) | low) else {
-            return None;
-        };
-        decoded.push(byte);
-    }
-    Some(decoded)
-}
-
-fn hex_encode_lower(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-
-    let mut encoded = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(encoded, "{byte:02x}");
-    }
-    encoded
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -288,9 +191,15 @@ mod tests {
         let frame = serialize(&payload(ChannelType::Audio)).unwrap();
         assert_eq!(
             frame.to_vec(),
-            hex("4c53415478563412ab90efcd1234567890abcdef0123456789abcdef0123456789abcdef02")
+            hex::decode(
+                "4c53415478563412ab90efcd1234567890abcdef0123456789abcdef0123456789abcdef02"
+            )
+            .unwrap()
         );
-        assert_eq!(frame[4..20], hex("78563412ab90efcd1234567890abcdef")[..]);
+        assert_eq!(
+            frame[4..20],
+            hex::decode("78563412ab90efcd1234567890abcdef").unwrap()[..]
+        );
     }
 
     #[test]
@@ -382,9 +291,5 @@ mod tests {
             serialize(&input),
             Err(AttachmentMessageError::InvalidTokenHex)
         );
-    }
-
-    fn hex(value: &str) -> Vec<u8> {
-        hex_decode(value).unwrap()
     }
 }

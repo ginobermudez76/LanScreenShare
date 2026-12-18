@@ -8,5 +8,6 @@ pub mod channel_attachment;
 pub mod paired_device;
 pub mod permissions;
 pub mod sas;
+pub mod secure_desktop_policy;
 pub mod session;
 pub mod token;
