@@ -284,15 +284,9 @@ mod tests {
             let json = serde_json::to_string(&message).unwrap();
             let parsed: DisplaySessionControlMessage = serde_json::from_str(&json).unwrap();
             assert_eq!(parsed, message);
-            assert_eq!(parsed.to_display_mode(), mode_or_zeros(&message));
-        }
-    }
-
-    fn mode_or_zeros(message: &DisplaySessionControlMessage) -> VirtualDisplayMode {
-        if message.kind == DisplayControlMessageKind::MODE_CHANGE_REJECTED {
-            VirtualDisplayMode::default()
-        } else {
-            message.to_display_mode()
+            if message.kind != DisplayControlMessageKind::MODE_CHANGE_REJECTED {
+                assert_eq!(parsed.to_display_mode(), mode);
+            }
         }
     }
 

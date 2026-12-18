@@ -49,6 +49,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "audio_network"
+version = "0.1.0"
+dependencies = [
+ "audio_domain",
+ "tokio",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -171,6 +179,15 @@ dependencies = [
  "serde_json",
  "shared_kernel",
  "time",
+]
+
+[[package]]
+name = "device_trust_network"
+version = "0.1.0"
+dependencies = [
+ "device_trust_domain",
+ "shared_kernel",
+ "tokio",
 ]
 
 [[package]]

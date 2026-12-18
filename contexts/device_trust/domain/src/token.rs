@@ -54,3 +54,55 @@ pub enum AttachmentStatus {
     /// Another attachment consumed the token first.
     TokenAlreadyConsumed,
 }
+
+impl AttachmentStatus {
+    /// Wire byte of the attachment handshake, matching the .NET enum order.
+    #[must_use]
+    pub fn to_wire(self) -> u8 {
+        match self {
+            Self::Success => 0,
+            Self::SessionNotFound => 1,
+            Self::TokenNotFound => 2,
+            Self::TokenBindingMismatch => 3,
+            Self::ChannelMismatch => 4,
+            Self::TokenExpired => 5,
+            Self::TokenAlreadyConsumed => 6,
+        }
+    }
+
+    /// Decodes the wire byte; unknown values return `None`.
+    #[must_use]
+    pub fn from_wire(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(Self::Success),
+            1 => Some(Self::SessionNotFound),
+            2 => Some(Self::TokenNotFound),
+            3 => Some(Self::TokenBindingMismatch),
+            4 => Some(Self::ChannelMismatch),
+            5 => Some(Self::TokenExpired),
+            6 => Some(Self::TokenAlreadyConsumed),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_wire_values_round_trip() {
+        for status in [
+            AttachmentStatus::Success,
+            AttachmentStatus::SessionNotFound,
+            AttachmentStatus::TokenNotFound,
+            AttachmentStatus::TokenBindingMismatch,
+            AttachmentStatus::ChannelMismatch,
+            AttachmentStatus::TokenExpired,
+            AttachmentStatus::TokenAlreadyConsumed,
+        ] {
+            assert_eq!(AttachmentStatus::from_wire(status.to_wire()), Some(status));
+        }
+        assert_eq!(AttachmentStatus::from_wire(7), None);
+    }
+}

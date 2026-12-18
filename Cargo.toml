@@ -9,8 +9,10 @@ members = [
     "contexts/device_trust/domain",
     "contexts/device_trust/app",
     "contexts/device_trust/adapters/json_store",
+    "contexts/device_trust/adapters/network",
     "contexts/screen_sharing/domain",
     "contexts/audio/domain",
+    "contexts/audio/adapters/network",
     "contexts/remote_control/domain",
     "contexts/file_transfer/domain",
     "contexts/wireless_display/domain",
@@ -28,6 +30,7 @@ publish = false
 shared_kernel = { path = "shared_kernel" }
 device_trust_domain = { path = "contexts/device_trust/domain" }
 device_trust_app = { path = "contexts/device_trust/app" }
+audio_domain = { path = "contexts/audio/domain" }
 wireless_display_domain = { path = "contexts/wireless_display/domain" }
 sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }

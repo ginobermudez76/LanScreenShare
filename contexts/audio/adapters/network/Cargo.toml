@@ -1,0 +1,17 @@
+[package]
+name = "audio_network"
+description = "Network adapter for the audio context: LSA1 packet I/O over async streams."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+audio_domain.workspace = true
+tokio = { workspace = true, features = ["io-util"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+
+[lints]
+workspace = true

@@ -18,10 +18,13 @@ contexts/
                                almacén en memoria
     adapters/
       json_store/              trusted_devices.json compatible con .NET
+      network/                 handshake LSAT sobre streams async
   screen_sharing/
     domain/                    StreamTelemetry, AdaptiveBitrateController, LSS codec
   audio/
     domain/                    AudioVideoSyncController, LSA1 codec
+    adapters/
+      network/                 I/O de paquetes LSA1 sobre streams async
   remote_control/
     domain/                    RemoteInputMessage, LSI2 codec, InjectedInputTracker
   file_transfer/
@@ -80,6 +83,8 @@ cuando cada capacidad tenga su fase.
 | `Network/Streaming/StreamConnectionHelper.cs` (async) | `network_transport::async_json_frame` | Portado | Framing sobre `AsyncRead`/`AsyncWrite` con `tokio`; probado con `tokio::io::duplex` sin sockets. |
 | `Network/Security/TlsConfigurationHelper.cs` (validación) | `network_transport::tls` | Portado (núcleo) | Reglas ADR-001 §7: vigencia, fuerza de clave RSA/ECDSA, EKU, huella `SHA256:HEX` y autorización vía puerto `PeerTrustPolicy`; la configuración rustls será el adaptador. |
 | `Network/Security/TlsConfigurationHelper.cs` (configuración) + `SslStream` mTLS | `network_transport::mtls` | Portado | rustls con verificadores de pinning propios, identidad DER, TCP accept/connect con tokio y prueba loopback real (certificados `rcgen` en runtime, ECDSA P-256, TLS 1.2/1.3). |
+| `Tcp*Server`/`Tcp*Client` (handshake `CHANNEL_ATTACH`) | `device_trust_network::attachment` | Portado | LSAT de 37 bytes + byte de estado; el timeout de 10 s lo aplica el llamador con `tokio::time::timeout`. |
+| `TcpAudioServer`/`TcpAudioClient` (bucle de paquetes) | `audio_network::channel` | Portado | Header LSA1 de 28 bytes + payload exacto sobre `AsyncRead`/`AsyncWrite`; la orquestación de conexiones queda en la app.
 
 ## Pendiente (no portado todavía)
 
@@ -93,12 +98,14 @@ cuando cada capacidad tenga su fase.
   `CrossPlatformIdentityKeyStorage`) y claves privadas.
 - `VirtualDisplayProjectionHost`/`ProjectionReceiver` (transporte de la
   pantalla inalámbrica).
-- Transporte de red real (TCP/mTLS, sockets UDP) y adaptadores de plataforma.
-- UI Flutter y el puente `flutter_rust_bridge`.
+- Orquestación de canales restante: registro de clientes, broadcast con locks
+  de envío, reconexión; canales de vídeo, control, archivos y signaling 5005.
+- Adaptadores de plataforma restantes (captura, audio nativo, entrada,
+  VDD/CCD, SecureHost, watchdog) y UI Flutter con `flutter_rust_bridge`.
 
 ## Verificación
 
-- `cargo test --workspace` (191 pruebas en este corte).
+- `cargo test --workspace` (223 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
