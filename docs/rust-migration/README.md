@@ -79,6 +79,7 @@ cuando cada capacidad tenga su fase.
 | `Core/Display/VirtualDisplayCoordinator.cs` | `wireless_display_app::coordinator` | Portado | Máquina de estados síncrona; heartbeat y timeout de reconexión se devuelven como eventos que ejecuta el runtime. |
 | `Network/Streaming/StreamConnectionHelper.cs` (async) | `network_transport::async_json_frame` | Portado | Framing sobre `AsyncRead`/`AsyncWrite` con `tokio`; probado con `tokio::io::duplex` sin sockets. |
 | `Network/Security/TlsConfigurationHelper.cs` (validación) | `network_transport::tls` | Portado (núcleo) | Reglas ADR-001 §7: vigencia, fuerza de clave RSA/ECDSA, EKU, huella `SHA256:HEX` y autorización vía puerto `PeerTrustPolicy`; la configuración rustls será el adaptador. |
+| `Network/Security/TlsConfigurationHelper.cs` (configuración) + `SslStream` mTLS | `network_transport::mtls` | Portado | rustls con verificadores de pinning propios, identidad DER, TCP accept/connect con tokio y prueba loopback real (certificados `rcgen` en runtime, ECDSA P-256, TLS 1.2/1.3). |
 
 ## Pendiente (no portado todavía)
 
@@ -97,7 +98,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (188 pruebas en este corte).
+- `cargo test --workspace` (191 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.

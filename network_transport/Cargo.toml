@@ -9,11 +9,15 @@ publish.workspace = true
 [dependencies]
 shared_kernel.workspace = true
 sha2.workspace = true
-tokio = { workspace = true, features = ["io-util"] }
+tokio = { workspace = true, features = ["io-util", "net"] }
+tokio-rustls.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
 x509-parser = "0.16"
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread"] }
+rcgen = "0.13"
 
 [lints]
 workspace = true
