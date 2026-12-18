@@ -8,6 +8,7 @@ members = [
     "network_transport",
     "contexts/device_trust/domain",
     "contexts/device_trust/app",
+    "contexts/device_trust/adapters/json_store",
     "contexts/screen_sharing/domain",
     "contexts/audio/domain",
     "contexts/remote_control/domain",
@@ -25,6 +26,7 @@ publish = false
 [workspace.dependencies]
 shared_kernel = { path = "shared_kernel" }
 device_trust_domain = { path = "contexts/device_trust/domain" }
+device_trust_app = { path = "contexts/device_trust/app" }
 sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

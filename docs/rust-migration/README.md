@@ -13,9 +13,11 @@ network_transport/             marcos JSON con longitud BE (sin reglas de negoci
 contexts/
   device_trust/
     domain/                    SAS, permisos, PairedDevice, ActiveSession, tokens,
-                               LSAT, política de escritorio seguro
+                               LSAT, handshake, política de escritorio seguro
     app/                       SessionAuthority, TrustedDeviceManager, puertos,
                                almacén en memoria
+    adapters/
+      json_store/              trusted_devices.json compatible con .NET
   screen_sharing/
     domain/                    StreamTelemetry, AdaptiveBitrateController, LSS codec
   audio/
@@ -72,6 +74,7 @@ cuando cada capacidad tenga su fase.
 | `Network/Security/DisplayControlPacketProtocol.cs` (LSDC) | `wireless_display_domain::control_packet` | Portado | Header BE de 28 bytes + payload JSON con límite de 4 KiB. |
 | `Core/Models/DeviceInfo.cs` (`DeviceInfo`, `DeviceCapabilities`) | `device_discovery_domain::device_info` | Portado | Sin `INotifyPropertyChanged` ni textos UI (van a Flutter). |
 | `Network/DiscoveryService.cs` (lógica pura) | `device_discovery_domain::discovery` | Portado | Formatos de payload, filtro de auto-mensajes, IPv4 elegible y cálculo de broadcast; los sockets quedan para el adaptador. |
+| `Core/Security/JsonPairedDeviceStore.cs` | `device_trust_json_store` (adapter) | Portado | Mismo JSON PascalCase que .NET, escrituras atómicas, respaldo de archivos corruptos y `DateTime` ISO-8601 interoperable. |
 
 ## Pendiente (no portado todavía)
 
@@ -94,7 +97,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (139 pruebas en este corte).
+- `cargo test --workspace` (155 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
