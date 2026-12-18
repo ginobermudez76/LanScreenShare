@@ -21,6 +21,8 @@ contexts/
       network/                 handshake LSAT sobre streams async
   screen_sharing/
     domain/                    StreamTelemetry, AdaptiveBitrateController, LSS codec
+    adapters/
+      network/                 handshake de sesión y frames LSS del puerto 5001
   audio/
     domain/                    AudioVideoSyncController, LSA1 codec
     adapters/
@@ -95,6 +97,8 @@ cuando cada capacidad tenga su fase.
 | `TcpControlServer`/`TcpControlClient` (dispatch) | `remote_control_network::control_channel` | Portado | Demultiplexa `LSI2` y `LSDC` por magic; portapapeles y selección de fuente llevan payload UTF-8; la autorización por permisos queda en la capa de aplicación. |
 | `TcpFileTransferServer`/`TcpFileTransferClient` (framing) | `file_transfer_network::channel` | Portado | Header LSFT de 9 bytes + payloads JSON/binarios; tipos de paquete desconocidos se preservan. |
 | `DisplaySignalingServer`/`DisplaySignalingClient` (mensajes) | `wireless_display_network::signaling_channel` | Portado | Marcos JSON con longitud BE y límite de 16 KiB sobre streams async. |
+| `TcpStreamServer`/`TcpStreamClient` (handshake de sesión) | `screen_sharing_network::session_handshake` | Portado | `SESSION_OK`/`ERROR`/`PROJECTION_CLAIM` sobre marcos JSON; tokens, fingerprint y permisos efectivos. |
+| `TcpStreamServer`/`TcpStreamClient` (frames LSS) | `screen_sharing_network::video_channel` | Portado | Frames `LSS1`/`LSS2`, permisos `LSSP` y fin de flujo `LSS0`; un magic inválido devuelve error en vez de desincronizar el stream (desviación documentada). |
 
 ## Pendiente (no portado todavía)
 
@@ -115,7 +119,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (240 pruebas en este corte).
+- `cargo test --workspace` (251 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.

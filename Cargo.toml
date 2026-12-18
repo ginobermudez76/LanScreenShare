@@ -11,6 +11,7 @@ members = [
     "contexts/device_trust/adapters/json_store",
     "contexts/device_trust/adapters/network",
     "contexts/screen_sharing/domain",
+    "contexts/screen_sharing/adapters/network",
     "contexts/audio/domain",
     "contexts/audio/adapters/network",
     "contexts/remote_control/domain",
@@ -36,6 +37,7 @@ device_trust_domain = { path = "contexts/device_trust/domain" }
 device_trust_app = { path = "contexts/device_trust/app" }
 audio_domain = { path = "contexts/audio/domain" }
 remote_control_domain = { path = "contexts/remote_control/domain" }
+screen_sharing_domain = { path = "contexts/screen_sharing/domain" }
 wireless_display_domain = { path = "contexts/wireless_display/domain" }
 file_transfer_domain = { path = "contexts/file_transfer/domain" }
 sha2 = "0.10"
