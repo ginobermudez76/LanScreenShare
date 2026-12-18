@@ -422,6 +422,15 @@ name = "remote_control_domain"
 version = "0.1.0"
 
 [[package]]
+name = "remote_control_network"
+version = "0.1.0"
+dependencies = [
+ "remote_control_domain",
+ "tokio",
+ "wireless_display_domain",
+]
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"

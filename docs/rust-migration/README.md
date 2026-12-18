@@ -27,6 +27,8 @@ contexts/
       network/                 I/O de paquetes LSA1 sobre streams async
   remote_control/
     domain/                    RemoteInputMessage, LSI2 codec, InjectedInputTracker
+    adapters/
+      network/                 dispatch del canal de control (LSI2 + LSDC)
   file_transfer/
     domain/                    LSFT framing, chunk payloads y DTOs JSON
   wireless_display/
@@ -86,6 +88,7 @@ cuando cada capacidad tenga su fase.
 | `Tcp*Server`/`Tcp*Client` (handshake `CHANNEL_ATTACH`) | `device_trust_network::attachment` | Portado | LSAT de 37 bytes + byte de estado; el timeout de 10 s lo aplica el llamador con `tokio::time::timeout`. |
 | `TcpAudioServer`/`TcpAudioClient` (bucle de paquetes) | `audio_network::channel` | Portado | Header LSA1 de 28 bytes + payload exacto sobre `AsyncRead`/`AsyncWrite`; la orquestación de conexiones queda en la app. |
 | `TcpAudioServer` (registro, broadcast, ciclo de vida) | `audio_network::server` | Portado | Registro de clientes, tarea escritora por cliente con cola acotada, broadcast con descarte de clientes saturados y desconexión por sesión terminada. |
+| `TcpControlServer`/`TcpControlClient` (dispatch) | `remote_control_network::control_channel` | Portado | Demultiplexa `LSI2` y `LSDC` por magic; portapapeles y selección de fuente llevan payload UTF-8; la autorización por permisos queda en la capa de aplicación. |
 
 ## Pendiente (no portado todavía)
 
@@ -106,7 +109,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (227 pruebas en este corte).
+- `cargo test --workspace` (232 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
