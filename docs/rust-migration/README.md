@@ -24,6 +24,10 @@ contexts/
     domain/                    RemoteInputMessage, LSI2 codec, InjectedInputTracker
   file_transfer/
     domain/                    LSFT framing, chunk payloads y DTOs JSON
+  wireless_display/
+    domain/                    modos, modelos, invitaciones, signaling, LSDC
+  device_discovery/
+    domain/                    DeviceInfo y reglas del datagrama UDP
 ```
 
 Los codecs de protocolo viven en el `domain` de su contexto porque son
@@ -61,6 +65,13 @@ cuando cada capacidad tenga su fase.
 | `Core/Security/TrustedDeviceManager.cs` | `device_trust_app::trusted_device` | Portado | Vista estructurada (las etiquetas UI quedan en Flutter); comandos sobre store + `SessionControl`. |
 | `Core/Security/IPairedDeviceStore.cs` | `device_trust_app::ports::PairedDeviceStore` | Portado | CRUD completo; `MemoryPairedDeviceStore` como implementación de pruebas/herramientas. |
 | `Network/Security/SessionHandshakeMessage.cs` | `device_trust_domain::handshake` | Portado | JSON PascalCase compatible con System.Text.Json; permisos efectivos incluidos. |
+| `Core/Display/VirtualDisplayModels.cs` (`VirtualDisplayMode`, validador) | `wireless_display_domain::mode` | Portado | Límites y selección del mejor modo con empate estable. |
+| `Core/Display/VirtualDisplayModels.cs` / `VirtualDisplayNetworkModels.cs` (modelos puros) | `wireless_display_domain::models` | Portado | Estados, capacidades, mensajes de control y resultados tipados. |
+| `ProjectionInvitationToken` / `ProjectionInvitationStore` | `wireless_display_domain::invitation` | Portado | Errores tipados en vez de strings; consumo único incluso con fingerprint incorrecto (como la referencia). |
+| `Network/Security/DisplaySignalingMessage.cs` | `wireless_display_domain::signaling` | Portado | JSON PascalCase compatible; constantes de tipo y error. |
+| `Network/Security/DisplayControlPacketProtocol.cs` (LSDC) | `wireless_display_domain::control_packet` | Portado | Header BE de 28 bytes + payload JSON con límite de 4 KiB. |
+| `Core/Models/DeviceInfo.cs` (`DeviceInfo`, `DeviceCapabilities`) | `device_discovery_domain::device_info` | Portado | Sin `INotifyPropertyChanged` ni textos UI (van a Flutter). |
+| `Network/DiscoveryService.cs` (lógica pura) | `device_discovery_domain::discovery` | Portado | Formatos de payload, filtro de auto-mensajes, IPv4 elegible y cálculo de broadcast; los sockets quedan para el adaptador. |
 
 ## Pendiente (no portado todavía)
 
@@ -73,14 +84,17 @@ cuando cada capacidad tenga su fase.
 - Almacenes de identidad (`WindowsDpapiIdentityKeyStorage`,
   `CrossPlatformIdentityKeyStorage`, `JsonPairedDeviceStore`) y migración de
   datos existentes.
-- Mensajes de señalización (`DisplaySignalingMessage`,
-  `DisplayControlPacketProtocol`) y discovery UDP.
+- `VirtualDisplayCoordinator` (máquina de estados), `VirtualDisplayProjectionHost`/
+  `ProjectionReceiver` y el snapshot de topología a archivo.
+- Almacenes de identidad (`WindowsDpapiIdentityKeyStorage`,
+  `CrossPlatformIdentityKeyStorage`, `JsonPairedDeviceStore`) y migración de
+  datos existentes.
 - Transporte de red real (TCP/mTLS, sockets UDP) y adaptadores de plataforma.
 - UI Flutter y el puente `flutter_rust_bridge`.
 
 ## Verificación
 
-- `cargo test --workspace` (127 pruebas en este corte).
+- `cargo test --workspace` (139 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.

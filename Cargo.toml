@@ -12,6 +12,8 @@ members = [
     "contexts/audio/domain",
     "contexts/remote_control/domain",
     "contexts/file_transfer/domain",
+    "contexts/wireless_display/domain",
+    "contexts/device_discovery/domain",
 ]
 
 [workspace.package]
