@@ -39,15 +39,22 @@ pub struct AudioChannel<S> {
     stream: S,
 }
 
-impl<S> AudioChannel<S>
-where
-    S: AsyncRead + AsyncWrite + Unpin,
-{
+impl<S> AudioChannel<S> {
     /// Wraps an established stream (after TLS and attachment).
     pub fn new(stream: S) -> Self {
         Self { stream }
     }
 
+    /// Returns the underlying stream (e.g. to close it or split it).
+    pub fn into_inner(self) -> S {
+        self.stream
+    }
+}
+
+impl<S> AudioChannel<S>
+where
+    S: AsyncRead + Unpin,
+{
     /// Reads one audio chunk.
     ///
     /// # Errors
@@ -75,7 +82,12 @@ where
             timestamp: header.timestamp,
         })
     }
+}
 
+impl<S> AudioChannel<S>
+where
+    S: AsyncWrite + Unpin,
+{
     /// Writes one audio chunk.
     ///
     /// # Errors
@@ -86,11 +98,6 @@ where
         self.stream.write_all(&packet).await?;
         self.stream.flush().await?;
         Ok(())
-    }
-
-    /// Returns the underlying stream (e.g. to close it or split it).
-    pub fn into_inner(self) -> S {
-        self.stream
     }
 }
 

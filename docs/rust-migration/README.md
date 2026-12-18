@@ -84,7 +84,8 @@ cuando cada capacidad tenga su fase.
 | `Network/Security/TlsConfigurationHelper.cs` (validación) | `network_transport::tls` | Portado (núcleo) | Reglas ADR-001 §7: vigencia, fuerza de clave RSA/ECDSA, EKU, huella `SHA256:HEX` y autorización vía puerto `PeerTrustPolicy`; la configuración rustls será el adaptador. |
 | `Network/Security/TlsConfigurationHelper.cs` (configuración) + `SslStream` mTLS | `network_transport::mtls` | Portado | rustls con verificadores de pinning propios, identidad DER, TCP accept/connect con tokio y prueba loopback real (certificados `rcgen` en runtime, ECDSA P-256, TLS 1.2/1.3). |
 | `Tcp*Server`/`Tcp*Client` (handshake `CHANNEL_ATTACH`) | `device_trust_network::attachment` | Portado | LSAT de 37 bytes + byte de estado; el timeout de 10 s lo aplica el llamador con `tokio::time::timeout`. |
-| `TcpAudioServer`/`TcpAudioClient` (bucle de paquetes) | `audio_network::channel` | Portado | Header LSA1 de 28 bytes + payload exacto sobre `AsyncRead`/`AsyncWrite`; la orquestación de conexiones queda en la app.
+| `TcpAudioServer`/`TcpAudioClient` (bucle de paquetes) | `audio_network::channel` | Portado | Header LSA1 de 28 bytes + payload exacto sobre `AsyncRead`/`AsyncWrite`; la orquestación de conexiones queda en la app. |
+| `TcpAudioServer` (registro, broadcast, ciclo de vida) | `audio_network::server` | Portado | Registro de clientes, tarea escritora por cliente con cola acotada, broadcast con descarte de clientes saturados y desconexión por sesión terminada. |
 
 ## Pendiente (no portado todavía)
 
@@ -105,7 +106,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (223 pruebas en este corte).
+- `cargo test --workspace` (227 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.

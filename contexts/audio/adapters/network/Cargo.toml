@@ -8,10 +8,13 @@ publish.workspace = true
 
 [dependencies]
 audio_domain.workspace = true
-tokio = { workspace = true, features = ["io-util"] }
+device_trust_network = { path = "../../../device_trust/adapters/network" }
+shared_kernel.workspace = true
+tokio = { workspace = true, features = ["io-util", "sync"] }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+device_trust_domain.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time"] }
 
 [lints]
 workspace = true

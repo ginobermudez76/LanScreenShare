@@ -5,3 +5,4 @@
 //! The LSA1 codec itself lives in `audio_domain::protocol`.
 
 pub mod channel;
+pub mod server;

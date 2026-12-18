@@ -53,6 +53,9 @@ name = "audio_network"
 version = "0.1.0"
 dependencies = [
  "audio_domain",
+ "device_trust_domain",
+ "device_trust_network",
+ "shared_kernel",
  "tokio",
 ]
 
