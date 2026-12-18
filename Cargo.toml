@@ -14,6 +14,7 @@ members = [
     "contexts/remote_control/domain",
     "contexts/file_transfer/domain",
     "contexts/wireless_display/domain",
+    "contexts/wireless_display/app",
     "contexts/device_discovery/domain",
 ]
 
@@ -27,6 +28,7 @@ publish = false
 shared_kernel = { path = "shared_kernel" }
 device_trust_domain = { path = "contexts/device_trust/domain" }
 device_trust_app = { path = "contexts/device_trust/app" }
+wireless_display_domain = { path = "contexts/wireless_display/domain" }
 sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

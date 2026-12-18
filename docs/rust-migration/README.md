@@ -28,6 +28,7 @@ contexts/
     domain/                    LSFT framing, chunk payloads y DTOs JSON
   wireless_display/
     domain/                    modos, modelos, invitaciones, signaling, LSDC
+    app/                       VirtualDisplayCoordinator (máquina de estados)
   device_discovery/
     domain/                    DeviceInfo y reglas del datagrama UDP
 ```
@@ -75,6 +76,7 @@ cuando cada capacidad tenga su fase.
 | `Core/Models/DeviceInfo.cs` (`DeviceInfo`, `DeviceCapabilities`) | `device_discovery_domain::device_info` | Portado | Sin `INotifyPropertyChanged` ni textos UI (van a Flutter). |
 | `Network/DiscoveryService.cs` (lógica pura) | `device_discovery_domain::discovery` | Portado | Formatos de payload, filtro de auto-mensajes, IPv4 elegible y cálculo de broadcast; los sockets quedan para el adaptador. |
 | `Core/Security/JsonPairedDeviceStore.cs` | `device_trust_json_store` (adapter) | Portado | Mismo JSON PascalCase que .NET, escrituras atómicas, respaldo de archivos corruptos y `DateTime` ISO-8601 interoperable. |
+| `Core/Display/VirtualDisplayCoordinator.cs` | `wireless_display_app::coordinator` | Portado | Máquina de estados síncrona; heartbeat y timeout de reconexión se devuelven como eventos que ejecuta el runtime. |
 
 ## Pendiente (no portado todavía)
 
@@ -86,14 +88,14 @@ cuando cada capacidad tenga su fase.
   la capacidad como no disponible.
 - Almacenes de identidad (`WindowsDpapiIdentityKeyStorage`,
   `CrossPlatformIdentityKeyStorage`) y claves privadas.
-- `VirtualDisplayCoordinator` (máquina de estados), `VirtualDisplayProjectionHost`/
-  `ProjectionReceiver` y el snapshot de topología a archivo.
+- `VirtualDisplayProjectionHost`/`ProjectionReceiver` (transporte de la
+  pantalla inalámbrica).
 - Transporte de red real (TCP/mTLS, sockets UDP) y adaptadores de plataforma.
 - UI Flutter y el puente `flutter_rust_bridge`.
 
 ## Verificación
 
-- `cargo test --workspace` (155 pruebas en este corte).
+- `cargo test --workspace` (172 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
