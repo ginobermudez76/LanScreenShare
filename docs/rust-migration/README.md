@@ -85,13 +85,9 @@ cuando cada capacidad tenga su fase.
   genera frames sintéticos. En Rust una plataforma sin backend debe reportar
   la capacidad como no disponible.
 - Almacenes de identidad (`WindowsDpapiIdentityKeyStorage`,
-  `CrossPlatformIdentityKeyStorage`, `JsonPairedDeviceStore`) y migración de
-  datos existentes.
+  `CrossPlatformIdentityKeyStorage`) y claves privadas.
 - `VirtualDisplayCoordinator` (máquina de estados), `VirtualDisplayProjectionHost`/
   `ProjectionReceiver` y el snapshot de topología a archivo.
-- Almacenes de identidad (`WindowsDpapiIdentityKeyStorage`,
-  `CrossPlatformIdentityKeyStorage`, `JsonPairedDeviceStore`) y migración de
-  datos existentes.
 - Transporte de red real (TCP/mTLS, sockets UDP) y adaptadores de plataforma.
 - UI Flutter y el puente `flutter_rust_bridge`.
 
