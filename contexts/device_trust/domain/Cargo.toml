@@ -9,6 +9,10 @@ publish.workspace = true
 [dependencies]
 shared_kernel.workspace = true
 sha2.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

@@ -5,6 +5,7 @@
 //! live in adapters and application services.
 
 pub mod channel_attachment;
+pub mod handshake;
 pub mod paired_device;
 pub mod permissions;
 pub mod sas;

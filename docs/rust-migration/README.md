@@ -60,6 +60,7 @@ cuando cada capacidad tenga su fase.
 | `Core/Security/SecureDesktopPolicySanitizer.cs` | `device_trust_domain::secure_desktop_policy` | Portado | Decisión pura + puerto del registro; el adaptador Windows aporta el store. |
 | `Core/Security/TrustedDeviceManager.cs` | `device_trust_app::trusted_device` | Portado | Vista estructurada (las etiquetas UI quedan en Flutter); comandos sobre store + `SessionControl`. |
 | `Core/Security/IPairedDeviceStore.cs` | `device_trust_app::ports::PairedDeviceStore` | Portado | CRUD completo; `MemoryPairedDeviceStore` como implementación de pruebas/herramientas. |
+| `Network/Security/SessionHandshakeMessage.cs` | `device_trust_domain::handshake` | Portado | JSON PascalCase compatible con System.Text.Json; permisos efectivos incluidos. |
 
 ## Pendiente (no portado todavía)
 
@@ -72,14 +73,14 @@ cuando cada capacidad tenga su fase.
 - Almacenes de identidad (`WindowsDpapiIdentityKeyStorage`,
   `CrossPlatformIdentityKeyStorage`, `JsonPairedDeviceStore`) y migración de
   datos existentes.
-- Mensajes de señalización (`SessionHandshakeMessage`,
-  `DisplaySignalingMessage`, `DisplayControlPacketProtocol`) y discovery UDP.
+- Mensajes de señalización (`DisplaySignalingMessage`,
+  `DisplayControlPacketProtocol`) y discovery UDP.
 - Transporte de red real (TCP/mTLS, sockets UDP) y adaptadores de plataforma.
 - UI Flutter y el puente `flutter_rust_bridge`.
 
 ## Verificación
 
-- `cargo test --workspace` (124 pruebas en este corte).
+- `cargo test --workspace` (127 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
