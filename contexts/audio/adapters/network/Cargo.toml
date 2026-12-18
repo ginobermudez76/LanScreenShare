@@ -10,7 +10,7 @@ publish.workspace = true
 audio_domain.workspace = true
 device_trust_network = { path = "../../../device_trust/adapters/network" }
 shared_kernel.workspace = true
-tokio = { workspace = true, features = ["io-util", "sync"] }
+tokio = { workspace = true, features = ["io-util", "rt", "sync"] }
 
 [dev-dependencies]
 device_trust_domain.workspace = true
