@@ -209,3 +209,33 @@ pub struct NoopInputReleaser;
 impl InjectedInputReleaser for NoopInputReleaser {
     fn release_injected_inputs(&self) {}
 }
+
+/// Identity material used for mTLS.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IdentityMaterial {
+    /// DER-encoded leaf certificate.
+    pub certificate_der: Vec<u8>,
+    /// PKCS#8 DER private key.
+    pub private_key_pkcs8_der: Vec<u8>,
+}
+
+/// Storage of the local mTLS identity.
+///
+/// Adapters: file-based on every platform, DPAPI on Windows, Keychain on
+/// macOS, keyring on Linux.
+pub trait IdentityKeyStorage: Send + Sync {
+    /// Loads the identity, generating and persisting it on first use.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError`] when the identity cannot be read, created or
+    /// written.
+    fn get_or_create_identity(&self) -> Result<IdentityMaterial, StoreError>;
+
+    /// Deletes the stored identity; the next call regenerates it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError`] when the files cannot be removed.
+    fn reset_identity(&self) -> Result<(), StoreError>;
+}

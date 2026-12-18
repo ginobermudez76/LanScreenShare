@@ -9,6 +9,7 @@ members = [
     "contexts/device_trust/domain",
     "contexts/device_trust/app",
     "contexts/device_trust/adapters/json_store",
+    "contexts/device_trust/adapters/identity",
     "contexts/device_trust/adapters/network",
     "contexts/screen_sharing/domain",
     "contexts/screen_sharing/app",

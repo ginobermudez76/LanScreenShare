@@ -194,6 +194,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "device_trust_identity"
+version = "0.1.0"
+dependencies = [
+ "device_trust_app",
+ "rcgen",
+ "shared_kernel",
+ "time",
+]
+
+[[package]]
 name = "device_trust_json_store"
 version = "0.1.0"
 dependencies = [

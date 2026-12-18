@@ -18,6 +18,7 @@ contexts/
                                almacén en memoria
     adapters/
       json_store/              trusted_devices.json compatible con .NET
+      identity/                certificado/clave mTLS con permisos 0600
       network/                 handshake LSAT sobre streams async
   screen_sharing/
     domain/                    StreamTelemetry, AdaptiveBitrateController, LSS codec,
@@ -114,6 +115,8 @@ cuando cada capacidad tenga su fase.
 | `Core/Interfaces/IInputSimulatorService.cs` | `remote_control_app::ports` | Portado | Inyección, fuente objetivo y liberación de entradas inyectadas. |
 | `Core/Services/CrossPlatformScreenCaptureService.cs` (rama Linux) | `screen_sharing_x11` (adapter) | Parcial | Backend X11 real con `x11rb`: enumeración de monitores `RandR` y captura `GetImage` → BGRA con bucle de frames. Validado contra Xvfb en Docker. Wayland/PipeWire pendiente (requiere `pipewire-devel`). |
 | `Media/WindowsInputSimulatorService.cs` | `remote_control_win32` (adapter) | Portado (Windows) | `SendInput` para movimiento absoluto/relativo, botones, rueda y teclas; tracking y liberación de entradas inyectadas. El mapeo de coordenadas es puro y se prueba en Linux; el resto se compila y pasa clippy para `x86_64-pc-windows-gnu` y se ejecuta en el job de Windows del CI. |
+| `Core/Security/IIdentityKeyStorage.cs` | `device_trust_app::ports::IdentityKeyStorage` | Portado | Material de identidad como DER (certificado + clave PKCS#8). |
+| `Core/Security/IdentityCertificateFactory.cs` + `CrossPlatformIdentityKeyStorage.cs` | `device_trust_identity` (adapter) | Parcial | ECDSA P-256 autofirmado con EKU servidor+cliente, persistido en DER con `0600`/`0700` y caché. Pendiente: importar el formato legacy `.pfx.aes` (AES-GCM) y los adaptadores DPAPI/Keychain/keyring. |
 
 ## Pendiente (no portado todavía)
 
@@ -134,7 +137,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (264 pruebas en este corte; las 2 de integración X11
+- `cargo test --workspace` (269 pruebas en este corte; las 2 de integración X11
   requieren display y se saltan sin él).
 - X11 contra un Xvfb desechable:
   `LSS_X11_TEST_DISPLAY=127.0.0.1:99 cargo test -p screen_sharing_x11`.
