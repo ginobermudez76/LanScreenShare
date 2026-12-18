@@ -4,5 +4,6 @@
 //! bitrate control. Capture, encoding and transport are adapters.
 
 pub mod abr;
+pub mod capture;
 pub mod protocol;
 pub mod telemetry;

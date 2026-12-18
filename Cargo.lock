@@ -42,6 +42,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "audio_app"
+version = "0.1.0"
+dependencies = [
+ "audio_domain",
+]
+
+[[package]]
 name = "audio_domain"
 version = "0.1.0"
 dependencies = [
@@ -435,6 +442,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "remote_control_app"
+version = "0.1.0"
+dependencies = [
+ "remote_control_domain",
+ "screen_sharing_domain",
+]
+
+[[package]]
 name = "remote_control_domain"
 version = "0.1.0"
 
@@ -502,6 +517,13 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "untrusted",
+]
+
+[[package]]
+name = "screen_sharing_app"
+version = "0.1.0"
+dependencies = [
+ "screen_sharing_domain",
 ]
 
 [[package]]

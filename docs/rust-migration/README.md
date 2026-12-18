@@ -20,15 +20,19 @@ contexts/
       json_store/              trusted_devices.json compatible con .NET
       network/                 handshake LSAT sobre streams async
   screen_sharing/
-    domain/                    StreamTelemetry, AdaptiveBitrateController, LSS codec
+    domain/                    StreamTelemetry, AdaptiveBitrateController, LSS codec,
+                               modelos de captura
+    app/                       puertos de captura, encoder y decoder
     adapters/
       network/                 handshake de sesión y frames LSS del puerto 5001
   audio/
     domain/                    AudioVideoSyncController, LSA1 codec
+    app/                       puertos de captura y reproducción
     adapters/
       network/                 I/O de paquetes LSA1 sobre streams async
   remote_control/
     domain/                    RemoteInputMessage, LSI2 codec, InjectedInputTracker
+    app/                       puerto del simulador de entrada
     adapters/
       network/                 dispatch del canal de control (LSI2 + LSDC)
   file_transfer/
@@ -102,6 +106,10 @@ cuando cada capacidad tenga su fase.
 | `DisplaySignalingServer`/`DisplaySignalingClient` (mensajes) | `wireless_display_network::signaling_channel` | Portado | Marcos JSON con longitud BE y límite de 16 KiB sobre streams async. |
 | `TcpStreamServer`/`TcpStreamClient` (handshake de sesión) | `screen_sharing_network::session_handshake` | Portado | `SESSION_OK`/`ERROR`/`PROJECTION_CLAIM` sobre marcos JSON; tokens, fingerprint y permisos efectivos. |
 | `TcpStreamServer`/`TcpStreamClient` (frames LSS) | `screen_sharing_network::video_channel` | Portado | Frames `LSS1`/`LSS2`, permisos `LSSP` y fin de flujo `LSS0`; un magic inválido devuelve error en vez de desincronizar el stream (desviación documentada). |
+| `Core/Models/CapturedFrame.cs`, `DecodedVideoFrame.cs`, `CaptureSource.cs`, `CaptureProfile.cs` | `screen_sharing_domain::capture` | Portado | Modelos neutros de plataforma; `CaptureSource` conserva sus defaults. |
+| `Core/Interfaces/IScreenCaptureService.cs`, `IVideoEncoderService.cs`, `IVideoDecoderService.cs` | `screen_sharing_app::ports` | Portado | Eventos .NET → puerto `CaptureObserver`; errores tipados. |
+| `Core/Interfaces/IAudioCaptureService.cs`, `IAudioPlayerService.cs` | `audio_app::ports` | Portado | Captura con observer y reproducción con buffer/volumen/mute. |
+| `Core/Interfaces/IInputSimulatorService.cs` | `remote_control_app::ports` | Portado | Inyección, fuente objetivo y liberación de entradas inyectadas. |
 
 ## Pendiente (no portado todavía)
 
@@ -122,7 +130,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (255 pruebas en este corte).
+- `cargo test --workspace` (256 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
