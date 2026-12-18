@@ -1,0 +1,33 @@
+# Virtual workspace root for the Rust migration (see issue #50 and ADR-004).
+# The .NET solution stays in place as the behavioral reference until parity is
+# accepted for every supported platform; nothing here replaces it yet.
+[workspace]
+resolver = "3"
+members = [
+    "shared_kernel",
+    "contexts/device_trust/domain",
+    "contexts/device_trust/app",
+    "contexts/screen_sharing/domain",
+    "contexts/audio/domain",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[workspace.dependencies]
+shared_kernel = { path = "shared_kernel" }
+device_trust_domain = { path = "contexts/device_trust/domain" }
+sha2 = "0.10"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "warn"
