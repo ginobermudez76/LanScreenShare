@@ -31,9 +31,13 @@ contexts/
       network/                 dispatch del canal de control (LSI2 + LSDC)
   file_transfer/
     domain/                    LSFT framing, chunk payloads y DTOs JSON
+    adapters/
+      network/                 I/O de paquetes LSFT sobre streams async
   wireless_display/
     domain/                    modos, modelos, invitaciones, signaling, LSDC
     app/                       VirtualDisplayCoordinator (máquina de estados)
+    adapters/
+      network/                 signaling JSON del puerto 5005
   device_discovery/
     domain/                    DeviceInfo y reglas del datagrama UDP
 ```
@@ -89,6 +93,8 @@ cuando cada capacidad tenga su fase.
 | `TcpAudioServer`/`TcpAudioClient` (bucle de paquetes) | `audio_network::channel` | Portado | Header LSA1 de 28 bytes + payload exacto sobre `AsyncRead`/`AsyncWrite`; la orquestación de conexiones queda en la app. |
 | `TcpAudioServer` (registro, broadcast, ciclo de vida) | `audio_network::server` | Portado | Registro de clientes, tarea escritora por cliente con cola acotada, broadcast con descarte de clientes saturados y desconexión por sesión terminada. |
 | `TcpControlServer`/`TcpControlClient` (dispatch) | `remote_control_network::control_channel` | Portado | Demultiplexa `LSI2` y `LSDC` por magic; portapapeles y selección de fuente llevan payload UTF-8; la autorización por permisos queda en la capa de aplicación. |
+| `TcpFileTransferServer`/`TcpFileTransferClient` (framing) | `file_transfer_network::channel` | Portado | Header LSFT de 9 bytes + payloads JSON/binarios; tipos de paquete desconocidos se preservan. |
+| `DisplaySignalingServer`/`DisplaySignalingClient` (mensajes) | `wireless_display_network::signaling_channel` | Portado | Marcos JSON con longitud BE y límite de 16 KiB sobre streams async. |
 
 ## Pendiente (no portado todavía)
 
@@ -109,7 +115,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (232 pruebas en este corte).
+- `cargo test --workspace` (240 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
