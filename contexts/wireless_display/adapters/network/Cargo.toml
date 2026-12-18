@@ -1,0 +1,19 @@
+[package]
+name = "wireless_display_network"
+description = "Network adapter for wireless display signaling (port 5005): length-prefixed JSON messages."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+wireless_display_domain.workspace = true
+network_transport.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+
+[lints]
+workspace = true

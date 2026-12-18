@@ -1,0 +1,13 @@
+[package]
+name = "screen_sharing_domain"
+description = "Screen sharing domain: stream telemetry and adaptive bitrate rules."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+shared_kernel.workspace = true
+
+[lints]
+workspace = true
