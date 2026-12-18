@@ -9,6 +9,7 @@ members = [
     "contexts/device_trust/app",
     "contexts/screen_sharing/domain",
     "contexts/audio/domain",
+    "contexts/remote_control/domain",
 ]
 
 [workspace.package]

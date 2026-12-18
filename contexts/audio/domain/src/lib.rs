@@ -4,3 +4,4 @@
 //! playback and codecs are adapters.
 
 pub mod av_sync;
+pub mod protocol;

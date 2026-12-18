@@ -11,13 +11,20 @@ rust-toolchain.toml            Rust 1.100.1 + rustfmt/clippy
 shared_kernel/                 ids tipados, ChannelType, Clock
 contexts/
   device_trust/
-    domain/                    SAS, permisos, PairedDevice, ActiveSession, tokens
+    domain/                    SAS, permisos, PairedDevice, ActiveSession, tokens, LSAT
     app/                       SessionAuthority + puertos (store, clock, tokens, observer)
   screen_sharing/
-    domain/                    StreamTelemetry + AdaptiveBitrateController
+    domain/                    StreamTelemetry, AdaptiveBitrateController, LSS codec
   audio/
-    domain/                    AudioVideoSyncController
+    domain/                    AudioVideoSyncController, LSA1 codec
+  remote_control/
+    domain/                    RemoteInputMessage, LSI2 codec
 ```
+
+Los codecs de protocolo viven en el `domain` de su contexto porque son
+contratos puros de bytes; el transporte (TCP/mTLS, sockets) irá en
+`adapters/network` cuando se implemente. Es una precisión sobre el boceto de
+la issue #50, que agrupa "protocolo y transporte" en el mismo drawer.
 
 Los adaptadores nativos, `apps/desktop-flutter`, `network_transport` y
 `packaging/` se añadirán cuando cada capacidad tenga su fase.
@@ -37,6 +44,11 @@ Los adaptadores nativos, `apps/desktop-flutter`, `network_transport` y
 | `Core/Services/AdaptiveBitrateController.cs` | `screen_sharing_domain::abr` | Portado | Eventos → `Vec<AbrEvent>`; se conserva el redondeo bancario de `Math.Round`. |
 | `Core/Models/StreamTelemetry.cs` | `screen_sharing_domain::telemetry` | Portado | `QualityText`/`QualityColorHex` quedan en Flutter (presentación). |
 | `Core/Services/AudioVideoSyncController.cs` | `audio_domain::av_sync` | Portado | Reloj inyectado; `&mut self` (el pipeline lo envuelve en mutex si lo comparte). |
+| `Network/Streaming/VideoPacketProtocol.cs` | `screen_sharing_domain::protocol` | Portado | Header LE de 32 bytes (BinaryWriter); vector golden. |
+| `Network/Streaming/AudioPacketProtocol.cs` | `audio_domain::protocol` | Portado | Header LE de 28 bytes; `AudioSourceType` preserva valores desconocidos. |
+| `Core/Models/RemoteInputMessage.cs` (enums) | `remote_control_domain::input` | Portado | Eventos desconocidos se preservan como `Other(u8)`. |
+| `Network/Security/Lsi2ControlPacket.cs` | `remote_control_domain::lsi2` | Portado | Big-endian; errores tipados con los mismos prefijos; redondeo bancario preservado; LSI1 rechazado. |
+| `Network/Security/ChannelAttachmentMessage.cs` | `device_trust_domain::channel_attachment` | Portado | GUID en orden de bytes .NET (`Guid.ToByteArray`); vector golden. |
 
 ## Pendiente (no portado todavía)
 
@@ -49,13 +61,14 @@ Los adaptadores nativos, `apps/desktop-flutter`, `network_transport` y
 - Almacenes de identidad (`WindowsDpapiIdentityKeyStorage`,
   `CrossPlatformIdentityKeyStorage`, `JsonPairedDeviceStore`) y migración de
   datos existentes.
-- Protocolos de red y transporte (`network_transport`) y vectores de
-  interoperabilidad por canal.
+- Transporte de red (TCP/mTLS, UDP discovery) y marcos JSON de señalización
+  (`SessionHandshakeMessage`, `FileTransferPacket` DTOs): requieren `serde` y
+  los adaptadores de socket.
 - UI Flutter y el puente `flutter_rust_bridge`.
 
 ## Verificación
 
-- `cargo test --workspace` (57 pruebas en este corte).
+- `cargo test --workspace` (85 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
