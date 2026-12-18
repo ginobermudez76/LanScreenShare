@@ -13,6 +13,7 @@ members = [
     "contexts/screen_sharing/domain",
     "contexts/screen_sharing/app",
     "contexts/screen_sharing/adapters/network",
+    "contexts/screen_sharing/adapters/x11",
     "contexts/audio/domain",
     "contexts/audio/app",
     "contexts/audio/adapters/network",
@@ -42,6 +43,7 @@ device_trust_app = { path = "contexts/device_trust/app" }
 audio_domain = { path = "contexts/audio/domain" }
 remote_control_domain = { path = "contexts/remote_control/domain" }
 screen_sharing_domain = { path = "contexts/screen_sharing/domain" }
+screen_sharing_app = { path = "contexts/screen_sharing/app" }
 wireless_display_domain = { path = "contexts/wireless_display/domain" }
 device_discovery_domain = { path = "contexts/device_discovery/domain" }
 file_transfer_domain = { path = "contexts/file_transfer/domain" }

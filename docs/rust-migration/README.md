@@ -25,6 +25,7 @@ contexts/
     app/                       puertos de captura, encoder y decoder
     adapters/
       network/                 handshake de sesión y frames LSS del puerto 5001
+      x11/                     captura X11 real (x11rb) para Linux
   audio/
     domain/                    AudioVideoSyncController, LSA1 codec
     app/                       puertos de captura y reproducción
@@ -110,6 +111,7 @@ cuando cada capacidad tenga su fase.
 | `Core/Interfaces/IScreenCaptureService.cs`, `IVideoEncoderService.cs`, `IVideoDecoderService.cs` | `screen_sharing_app::ports` | Portado | Eventos .NET → puerto `CaptureObserver`; errores tipados. |
 | `Core/Interfaces/IAudioCaptureService.cs`, `IAudioPlayerService.cs` | `audio_app::ports` | Portado | Captura con observer y reproducción con buffer/volumen/mute. |
 | `Core/Interfaces/IInputSimulatorService.cs` | `remote_control_app::ports` | Portado | Inyección, fuente objetivo y liberación de entradas inyectadas. |
+| `Core/Services/CrossPlatformScreenCaptureService.cs` (rama Linux) | `screen_sharing_x11` (adapter) | Parcial | Backend X11 real con `x11rb`: enumeración de monitores `RandR` y captura `GetImage` → BGRA con bucle de frames. Validado contra Xvfb en Docker. Wayland/PipeWire pendiente (requiere `pipewire-devel`). |
 
 ## Pendiente (no portado todavía)
 
@@ -130,7 +132,10 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (256 pruebas en este corte).
+- `cargo test --workspace` (259 pruebas en este corte; las 2 de integración X11
+  requieren display y se saltan sin él).
+- X11 contra un Xvfb desechable:
+  `LSS_X11_TEST_DISPLAY=127.0.0.1:99 cargo test -p screen_sharing_x11`.
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.
