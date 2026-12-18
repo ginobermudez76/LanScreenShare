@@ -36,6 +36,7 @@ contexts/
     app/                       puerto del simulador de entrada
     adapters/
       network/                 dispatch del canal de control (LSI2 + LSDC)
+      win32/                   SendInput (Windows, comprobado por compilación cruzada)
   file_transfer/
     domain/                    LSFT framing, chunk payloads y DTOs JSON
     adapters/
@@ -112,6 +113,7 @@ cuando cada capacidad tenga su fase.
 | `Core/Interfaces/IAudioCaptureService.cs`, `IAudioPlayerService.cs` | `audio_app::ports` | Portado | Captura con observer y reproducción con buffer/volumen/mute. |
 | `Core/Interfaces/IInputSimulatorService.cs` | `remote_control_app::ports` | Portado | Inyección, fuente objetivo y liberación de entradas inyectadas. |
 | `Core/Services/CrossPlatformScreenCaptureService.cs` (rama Linux) | `screen_sharing_x11` (adapter) | Parcial | Backend X11 real con `x11rb`: enumeración de monitores `RandR` y captura `GetImage` → BGRA con bucle de frames. Validado contra Xvfb en Docker. Wayland/PipeWire pendiente (requiere `pipewire-devel`). |
+| `Media/WindowsInputSimulatorService.cs` | `remote_control_win32` (adapter) | Portado (Windows) | `SendInput` para movimiento absoluto/relativo, botones, rueda y teclas; tracking y liberación de entradas inyectadas. El mapeo de coordenadas es puro y se prueba en Linux; el resto se compila y pasa clippy para `x86_64-pc-windows-gnu` y se ejecuta en el job de Windows del CI. |
 
 ## Pendiente (no portado todavía)
 
@@ -132,7 +134,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (259 pruebas en este corte; las 2 de integración X11
+- `cargo test --workspace` (264 pruebas en este corte; las 2 de integración X11
   requieren display y se saltan sin él).
 - X11 contra un Xvfb desechable:
   `LSS_X11_TEST_DISPLAY=127.0.0.1:99 cargo test -p screen_sharing_x11`.

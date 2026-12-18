@@ -20,6 +20,7 @@ members = [
     "contexts/remote_control/domain",
     "contexts/remote_control/app",
     "contexts/remote_control/adapters/network",
+    "contexts/remote_control/adapters/win32",
     "contexts/file_transfer/domain",
     "contexts/file_transfer/adapters/network",
     "contexts/wireless_display/domain",
@@ -42,6 +43,7 @@ device_trust_domain = { path = "contexts/device_trust/domain" }
 device_trust_app = { path = "contexts/device_trust/app" }
 audio_domain = { path = "contexts/audio/domain" }
 remote_control_domain = { path = "contexts/remote_control/domain" }
+remote_control_app = { path = "contexts/remote_control/app" }
 screen_sharing_domain = { path = "contexts/screen_sharing/domain" }
 screen_sharing_app = { path = "contexts/screen_sharing/app" }
 wireless_display_domain = { path = "contexts/wireless_display/domain" }
