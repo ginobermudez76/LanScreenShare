@@ -8,17 +8,22 @@ La solución .NET sigue siendo la referencia de comportamiento y no se retira.
 ```text
 Cargo.toml                     workspace virtual (resolver 3, edición 2024)
 rust-toolchain.toml            Rust 1.100.1 + rustfmt/clippy
-shared_kernel/                 ids tipados, ChannelType, Clock
+shared_kernel/                 ids tipados, ChannelType, Clock, hex, GUID .NET
+network_transport/             marcos JSON con longitud BE (sin reglas de negocio)
 contexts/
   device_trust/
-    domain/                    SAS, permisos, PairedDevice, ActiveSession, tokens, LSAT
-    app/                       SessionAuthority + puertos (store, clock, tokens, observer)
+    domain/                    SAS, permisos, PairedDevice, ActiveSession, tokens,
+                               LSAT, política de escritorio seguro
+    app/                       SessionAuthority, TrustedDeviceManager, puertos,
+                               almacén en memoria
   screen_sharing/
     domain/                    StreamTelemetry, AdaptiveBitrateController, LSS codec
   audio/
     domain/                    AudioVideoSyncController, LSA1 codec
   remote_control/
-    domain/                    RemoteInputMessage, LSI2 codec
+    domain/                    RemoteInputMessage, LSI2 codec, InjectedInputTracker
+  file_transfer/
+    domain/                    LSFT framing, chunk payloads y DTOs JSON
 ```
 
 Los codecs de protocolo viven en el `domain` de su contexto porque son
@@ -26,8 +31,8 @@ contratos puros de bytes; el transporte (TCP/mTLS, sockets) irá en
 `adapters/network` cuando se implemente. Es una precisión sobre el boceto de
 la issue #50, que agrupa "protocolo y transporte" en el mismo drawer.
 
-Los adaptadores nativos, `apps/desktop-flutter`, `network_transport` y
-`packaging/` se añadirán cuando cada capacidad tenga su fase.
+Los adaptadores nativos, `apps/desktop-flutter` y `packaging/` se añadirán
+cuando cada capacidad tenga su fase.
 
 ## Registro de port
 
@@ -49,6 +54,12 @@ Los adaptadores nativos, `apps/desktop-flutter`, `network_transport` y
 | `Core/Models/RemoteInputMessage.cs` (enums) | `remote_control_domain::input` | Portado | Eventos desconocidos se preservan como `Other(u8)`. |
 | `Network/Security/Lsi2ControlPacket.cs` | `remote_control_domain::lsi2` | Portado | Big-endian; errores tipados con los mismos prefijos; redondeo bancario preservado; LSI1 rechazado. |
 | `Network/Security/ChannelAttachmentMessage.cs` | `device_trust_domain::channel_attachment` | Portado | GUID en orden de bytes .NET (`Guid.ToByteArray`); vector golden. |
+| `Network/Streaming/StreamConnectionHelper.cs` (marcos JSON) | `network_transport::json_frame` | Portado | Validación de longitud BE de 4 bytes y límite máximo; el I/O queda para el adaptador. |
+| `Network/Streaming/FileTransferPacket.cs` | `file_transfer_domain::packet` | Portado | Header LSSF de 9 bytes BE, chunk con GUID .NET + offset BE, DTOs JSON con `serde` (PascalCase). |
+| `Core/Security/InjectedInputTracker.cs` | `remote_control_domain::injected_input` | Portado | Mutex interno como la referencia; snapshots ordenados para determinismo. |
+| `Core/Security/SecureDesktopPolicySanitizer.cs` | `device_trust_domain::secure_desktop_policy` | Portado | Decisión pura + puerto del registro; el adaptador Windows aporta el store. |
+| `Core/Security/TrustedDeviceManager.cs` | `device_trust_app::trusted_device` | Portado | Vista estructurada (las etiquetas UI quedan en Flutter); comandos sobre store + `SessionControl`. |
+| `Core/Security/IPairedDeviceStore.cs` | `device_trust_app::ports::PairedDeviceStore` | Portado | CRUD completo; `MemoryPairedDeviceStore` como implementación de pruebas/herramientas. |
 
 ## Pendiente (no portado todavía)
 
@@ -61,14 +72,14 @@ Los adaptadores nativos, `apps/desktop-flutter`, `network_transport` y
 - Almacenes de identidad (`WindowsDpapiIdentityKeyStorage`,
   `CrossPlatformIdentityKeyStorage`, `JsonPairedDeviceStore`) y migración de
   datos existentes.
-- Transporte de red (TCP/mTLS, UDP discovery) y marcos JSON de señalización
-  (`SessionHandshakeMessage`, `FileTransferPacket` DTOs): requieren `serde` y
-  los adaptadores de socket.
+- Mensajes de señalización (`SessionHandshakeMessage`,
+  `DisplaySignalingMessage`, `DisplayControlPacketProtocol`) y discovery UDP.
+- Transporte de red real (TCP/mTLS, sockets UDP) y adaptadores de plataforma.
 - UI Flutter y el puente `flutter_rust_bridge`.
 
 ## Verificación
 
-- `cargo test --workspace` (85 pruebas en este corte).
+- `cargo test --workspace` (124 pruebas en este corte).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo fmt --all --check`.
 - CI: `.github/workflows/rust-ci.yml`.

@@ -4,5 +4,7 @@
 //! Adapters (DPAPI, Keychain, keyring, network, UI) implement the ports
 //! declared in [`ports`].
 
+pub mod memory_store;
 pub mod ports;
 pub mod session_authority;
+pub mod trusted_device;

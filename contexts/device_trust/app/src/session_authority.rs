@@ -705,3 +705,39 @@ fn ttl_ms(ttl: Option<Duration>, default_ms: i64) -> i64 {
         i64::try_from(duration.as_millis()).unwrap_or(i64::MAX)
     })
 }
+
+impl<S, C, T, O> crate::ports::SessionControl for SessionAuthority<S, C, T, O>
+where
+    S: PairedDeviceStore,
+    C: Clock,
+    T: TokenSource,
+    O: SessionObserver,
+{
+    fn active_sessions(&self) -> Vec<ActiveSession> {
+        Self::active_sessions(self)
+    }
+
+    fn active_controller_session_id(&self) -> Option<SessionId> {
+        Self::active_controller_session_id(self)
+    }
+
+    fn update_device_permissions(
+        &self,
+        fingerprint: &DeviceFingerprint,
+        permissions: DevicePermissions,
+    ) {
+        Self::update_device_permissions(self, fingerprint, permissions);
+    }
+
+    fn revoke_control(&self, session_id: &SessionId) {
+        Self::revoke_control(self, session_id);
+    }
+
+    fn terminate_sessions_for_device(&self, fingerprint: &DeviceFingerprint) {
+        Self::terminate_sessions_for_device(self, fingerprint);
+    }
+
+    fn terminate_all_sessions(&self) {
+        Self::terminate_all_sessions(self);
+    }
+}

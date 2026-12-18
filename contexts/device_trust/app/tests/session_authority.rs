@@ -3,14 +3,13 @@
 
 #![allow(clippy::unwrap_used)] // asserts are clearer with unwrap in tests
 
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use device_trust_app::memory_store::MemoryPairedDeviceStore;
 use device_trust_app::ports::{
-    NoopObserver, PairedDeviceStore, SessionObserver, SessionPermissionsChanged, StoreError,
-    TokenSource,
+    NoopObserver, SessionObserver, SessionPermissionsChanged, TokenSource,
 };
 use device_trust_app::session_authority::{SessionAuthority, SessionCreateError};
 use device_trust_domain::paired_device::PairedDevice;
@@ -27,29 +26,6 @@ use shared_kernel::ids::{
 const TRUSTED: &str = "SHA256:112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF00";
 const UNTRUSTED: &str = "SHA256:9999999999999999999999999999999999999999999999999999999999999999";
 const SECOND_PEER: &str = "SHA256:2222222222222222222222222222222222222222222222222222222222222222";
-
-#[derive(Default)]
-struct InMemoryPairedDeviceStore {
-    devices: Mutex<HashMap<DeviceFingerprint, PairedDevice>>,
-}
-
-impl InMemoryPairedDeviceStore {
-    fn add(&self, device: PairedDevice) {
-        self.devices
-            .lock()
-            .unwrap()
-            .insert(device.public_key_fingerprint.clone(), device);
-    }
-}
-
-impl PairedDeviceStore for InMemoryPairedDeviceStore {
-    fn get_paired_device(
-        &self,
-        fingerprint: &DeviceFingerprint,
-    ) -> Result<Option<PairedDevice>, StoreError> {
-        Ok(self.devices.lock().unwrap().get(fingerprint).cloned())
-    }
-}
 
 #[derive(Clone, Default)]
 struct FakeClock(std::sync::Arc<AtomicI64>);
@@ -105,14 +81,14 @@ impl SessionObserver for RecordingObserver {
 
 struct Fixture {
     authority:
-        SessionAuthority<InMemoryPairedDeviceStore, FakeClock, FakeTokenSource, RecordingObserver>,
+        SessionAuthority<MemoryPairedDeviceStore, FakeClock, FakeTokenSource, RecordingObserver>,
     clock: FakeClock,
     observer: RecordingObserver,
 }
 
 fn fixture() -> Fixture {
-    let store = InMemoryPairedDeviceStore::default();
-    store.add(PairedDevice::new(
+    let store = MemoryPairedDeviceStore::new();
+    store.insert(PairedDevice::new(
         "dev-1",
         DeviceName::new("Laptop-Trusted"),
         DeviceFingerprint::new(TRUSTED),
@@ -172,7 +148,7 @@ fn empty_fingerprint_is_rejected() {
 
 #[test]
 fn revoked_peer_is_rejected() {
-    let store = InMemoryPairedDeviceStore::default();
+    let store = MemoryPairedDeviceStore::new();
     let mut device = PairedDevice::new(
         "dev-revoked",
         DeviceName::new("Old-Laptop"),
@@ -180,7 +156,7 @@ fn revoked_peer_is_rejected() {
         1_000,
     );
     device.is_revoked = true;
-    store.add(device);
+    store.insert(device);
     let authority = SessionAuthority::new(
         store,
         FakeClock::starting_at(0),
@@ -319,14 +295,14 @@ fn expired_token_is_removed_after_first_attempt() {
 
 #[test]
 fn single_active_controller_is_enforced_with_two_devices() {
-    let store = InMemoryPairedDeviceStore::default();
-    store.add(PairedDevice::new(
+    let store = MemoryPairedDeviceStore::new();
+    store.insert(PairedDevice::new(
         "dev-1",
         DeviceName::new("Laptop"),
         DeviceFingerprint::new(TRUSTED),
         1_000,
     ));
-    store.add(PairedDevice::new(
+    store.insert(PairedDevice::new(
         "dev-2",
         DeviceName::new("Tablet"),
         DeviceFingerprint::new(SECOND_PEER),
@@ -505,14 +481,14 @@ fn updating_device_permissions_revokes_control_and_notifies() {
 
 #[test]
 fn terminating_sessions_for_device_only_affects_that_device() {
-    let store = InMemoryPairedDeviceStore::default();
-    store.add(PairedDevice::new(
+    let store = MemoryPairedDeviceStore::new();
+    store.insert(PairedDevice::new(
         "dev-1",
         DeviceName::new("Laptop"),
         DeviceFingerprint::new(TRUSTED),
         1_000,
     ));
-    store.add(PairedDevice::new(
+    store.insert(PairedDevice::new(
         "dev-2",
         DeviceName::new("Tablet"),
         DeviceFingerprint::new(SECOND_PEER),
