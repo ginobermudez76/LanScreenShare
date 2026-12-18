@@ -15,9 +15,11 @@ members = [
     "contexts/screen_sharing/app",
     "contexts/screen_sharing/adapters/network",
     "contexts/screen_sharing/adapters/x11",
+    "contexts/screen_sharing/adapters/dxgi",
     "contexts/audio/domain",
     "contexts/audio/app",
     "contexts/audio/adapters/network",
+    "contexts/audio/adapters/wasapi",
     "contexts/remote_control/domain",
     "contexts/remote_control/app",
     "contexts/remote_control/adapters/network",
@@ -43,6 +45,7 @@ network_transport = { path = "network_transport" }
 device_trust_domain = { path = "contexts/device_trust/domain" }
 device_trust_app = { path = "contexts/device_trust/app" }
 audio_domain = { path = "contexts/audio/domain" }
+audio_app = { path = "contexts/audio/app" }
 remote_control_domain = { path = "contexts/remote_control/domain" }
 remote_control_app = { path = "contexts/remote_control/app" }
 screen_sharing_domain = { path = "contexts/screen_sharing/domain" }

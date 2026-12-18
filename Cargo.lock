@@ -67,6 +67,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "audio_wasapi"
+version = "0.1.0"
+dependencies = [
+ "audio_app",
+ "audio_domain",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -596,6 +606,16 @@ name = "screen_sharing_domain"
 version = "0.1.0"
 dependencies = [
  "shared_kernel",
+]
+
+[[package]]
+name = "screen_sharing_dxgi"
+version = "0.1.0"
+dependencies = [
+ "screen_sharing_app",
+ "screen_sharing_domain",
+ "shared_kernel",
+ "windows",
 ]
 
 [[package]]

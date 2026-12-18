@@ -27,11 +27,13 @@ contexts/
     adapters/
       network/                 handshake de sesión y frames LSS del puerto 5001
       x11/                     captura X11 real (x11rb) para Linux
+      dxgi/                    captura DXGI Desktop Duplication (Windows)
   audio/
     domain/                    AudioVideoSyncController, LSA1 codec
     app/                       puertos de captura y reproducción
     adapters/
       network/                 I/O de paquetes LSA1 sobre streams async
+      wasapi/                  WASAPI loopback y render (Windows)
   remote_control/
     domain/                    RemoteInputMessage, LSI2 codec, InjectedInputTracker
     app/                       puerto del simulador de entrada
@@ -117,6 +119,8 @@ cuando cada capacidad tenga su fase.
 | `Media/WindowsInputSimulatorService.cs` | `remote_control_win32` (adapter) | Portado (Windows) | `SendInput` para movimiento absoluto/relativo, botones, rueda y teclas; tracking y liberación de entradas inyectadas. El mapeo de coordenadas es puro y se prueba en Linux; el resto se compila y pasa clippy para `x86_64-pc-windows-gnu` y se ejecuta en el job de Windows del CI. |
 | `Core/Security/IIdentityKeyStorage.cs` | `device_trust_app::ports::IdentityKeyStorage` | Portado | Material de identidad como DER (certificado + clave PKCS#8). |
 | `Core/Security/IdentityCertificateFactory.cs` + `CrossPlatformIdentityKeyStorage.cs` | `device_trust_identity` (adapter) | Parcial | ECDSA P-256 autofirmado con EKU servidor+cliente, persistido en DER con `0600`/`0700` y caché. Pendiente: importar el formato legacy `.pfx.aes` (AES-GCM) y los adaptadores DPAPI/Keychain/keyring. |
+| `Media/WasapiAudioCaptureService.cs` + `WasapiAudioPlayerService.cs` | `audio_wasapi` (adapter) | Portado (Windows) | Captura loopback del mix y por árbol de proceso, reproducción con volumen/mute y buffer; conversión de formato en módulo puro probado en Linux. Compilado y clippy-checked para `x86_64-pc-windows-gnu`. |
+| `Media/DxgiScreenCaptureService.cs` + `DxgiOutputSelector.cs` (+ cursor/scaling) | `screen_sharing_dxgi` (adapter) | Portado (Windows) | Desktop Duplication con selección de output, cursor compuesto, escalado bilineal y manejo de escritorio seguro. Frames BGRA crudos (la codificación va aparte). 38 pruebas puras en Linux; `check`/`clippy` cruzados para Windows. |
 
 ## Pendiente (no portado todavía)
 
@@ -137,7 +141,7 @@ cuando cada capacidad tenga su fase.
 
 ## Verificación
 
-- `cargo test --workspace` (269 pruebas en este corte; las 2 de integración X11
+- `cargo test --workspace` (328 pruebas en este corte; las 2 de integración X11
   requieren display y se saltan sin él).
 - X11 contra un Xvfb desechable:
   `LSS_X11_TEST_DISPLAY=127.0.0.1:99 cargo test -p screen_sharing_x11`.
