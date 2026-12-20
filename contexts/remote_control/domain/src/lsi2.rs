@@ -114,51 +114,9 @@ pub fn write_packet(
     packet[21] = input.button.to_wire();
     packet[22..24].copy_from_slice(&input.wheel_delta.to_be_bytes());
 
-    let payload = &mut packet[24..28];
-    if input.event_type.is_key_or_command() {
-        payload.copy_from_slice(&input.key_code.to_be_bytes());
-    } else if input.event_type == InputEventType::MouseMoveRelative {
-        write_relative_coordinates(payload, input.normalized_x, input.normalized_y);
-    } else {
-        write_absolute_coordinates(payload, input.normalized_x, input.normalized_y);
-    }
-
+    let encoded_payload = PayloadBytes::encode(input);
+    packet[24..28].copy_from_slice(&encoded_payload.0);
     Ok(())
-}
-
-fn write_relative_coordinates(destination: &mut [u8], x: f32, y: f32) {
-    destination[0..2].copy_from_slice(&pack_relative(x).to_be_bytes());
-    destination[2..4].copy_from_slice(&pack_relative(y).to_be_bytes());
-}
-
-fn pack_relative(value: f32) -> i16 {
-    let rounded = f64::from(value).round_ties_even();
-    let clamped = rounded.clamp(f64::from(i16::MIN), f64::from(i16::MAX));
-    #[allow(clippy::cast_possible_truncation)] // clamped into i16 range
-    {
-        clamped as i16
-    }
-}
-
-fn write_absolute_coordinates(destination: &mut [u8], x: f32, y: f32) {
-    if x < 0.0 || y < 0.0 {
-        destination[0..2].copy_from_slice(&0xFFFF_u16.to_be_bytes());
-        destination[2..4].copy_from_slice(&0xFFFF_u16.to_be_bytes());
-        return;
-    }
-    destination[0..2].copy_from_slice(&pack_absolute(x).to_be_bytes());
-    destination[2..4].copy_from_slice(&pack_absolute(y).to_be_bytes());
-}
-
-fn pack_absolute(value: f32) -> u16 {
-    // The reference multiplies in f32 and rounds the widened f64 with
-    // banker's rounding; reproduce exactly.
-    let scaled = f64::from(value * 65535.0_f32).round_ties_even();
-    let clamped = scaled.clamp(0.0, 65535.0);
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    {
-        clamped as u16
-    }
 }
 
 /// Reads an LSI2 packet.
@@ -168,61 +126,124 @@ fn pack_absolute(value: f32) -> u16 {
 /// Returns [`Lsi2Error`] for short buffers, legacy LSI1 magic, wrong magic or
 /// incomplete packets, mirroring the reference validation order.
 pub fn read_packet(source: &[u8]) -> Result<(Lsi2PacketHeader, RemoteInputMessage), Lsi2Error> {
-    if source.len() < 4 {
-        return Err(Lsi2Error::PacketTooShort);
-    }
-    let magic = u32::from_be_bytes([source[0], source[1], source[2], source[3]]);
-    if magic == MAGIC_LSI1_LEGACY {
-        return Err(Lsi2Error::LegacyProtocolRejected);
-    }
-    if magic != MAGIC_LSI2 {
-        return Err(Lsi2Error::InvalidMagic(magic));
-    }
-    if source.len() < PACKET_SIZE {
-        return Err(Lsi2Error::IncompletePacket {
-            expected: PACKET_SIZE,
-            actual: source.len(),
-        });
-    }
+    let packet = PacketSource(source).validate()?;
 
     let header = Lsi2PacketHeader {
         sequence_number: u64::from_be_bytes([
-            source[4], source[5], source[6], source[7], source[8], source[9], source[10],
-            source[11],
+            packet[4], packet[5], packet[6], packet[7], packet[8], packet[9], packet[10],
+            packet[11],
         ]),
         timestamp: u64::from_be_bytes([
-            source[12], source[13], source[14], source[15], source[16], source[17], source[18],
-            source[19],
+            packet[12], packet[13], packet[14], packet[15], packet[16], packet[17], packet[18],
+            packet[19],
         ]),
     };
 
-    let event_type = InputEventType::from_wire(source[20]);
-    let button = RemoteMouseButton::from_wire(source[21]);
-    let wheel_delta = i16::from_be_bytes([source[22], source[23]]);
-
-    let payload = &source[24..28];
+    let event_type = InputEventType::from_wire(packet[20]);
     let mut message = RemoteInputMessage::new(event_type);
-    message.button = button;
-    message.wheel_delta = wheel_delta;
+    message.button = RemoteMouseButton::from_wire(packet[21]);
+    message.wheel_delta = i16::from_be_bytes([packet[22], packet[23]]);
+    PayloadBytes([packet[24], packet[25], packet[26], packet[27]]).decode_into(&mut message);
 
-    if event_type.is_key_or_command() {
-        message.key_code = i32::from_be_bytes([payload[0], payload[1], payload[2], payload[3]]);
-    } else if event_type == InputEventType::MouseMoveRelative {
-        message.normalized_x = f32::from(i16::from_be_bytes([payload[0], payload[1]]));
-        message.normalized_y = f32::from(i16::from_be_bytes([payload[2], payload[3]]));
-    } else {
-        let packed_x = u16::from_be_bytes([payload[0], payload[1]]);
-        let packed_y = u16::from_be_bytes([payload[2], payload[3]]);
-        if packed_x == 0xFFFF && packed_y == 0xFFFF {
+    Ok((header, message))
+}
+
+#[derive(Clone, Copy)]
+struct PacketSource<'a>(&'a [u8]);
+
+impl<'a> PacketSource<'a> {
+    fn validate(self) -> Result<&'a [u8], Lsi2Error> {
+        let source = self.0;
+        if source.len() < 4 {
+            return Err(Lsi2Error::PacketTooShort);
+        }
+        let magic = u32::from_be_bytes([source[0], source[1], source[2], source[3]]);
+        if magic == MAGIC_LSI1_LEGACY {
+            return Err(Lsi2Error::LegacyProtocolRejected);
+        }
+        if magic != MAGIC_LSI2 {
+            return Err(Lsi2Error::InvalidMagic(magic));
+        }
+        source
+            .get(..PACKET_SIZE)
+            .ok_or(Lsi2Error::IncompletePacket {
+                expected: PACKET_SIZE,
+                actual: source.len(),
+            })
+    }
+}
+
+#[derive(Clone, Copy)]
+struct CoordinateScalar(f32);
+
+impl CoordinateScalar {
+    fn pack_relative(self) -> i16 {
+        let rounded = f64::from(self.0).round_ties_even();
+        let clamped = rounded.clamp(f64::from(i16::MIN), f64::from(i16::MAX));
+        #[allow(clippy::cast_possible_truncation)] // clamped into i16 range
+        {
+            clamped as i16
+        }
+    }
+
+    fn pack_absolute(self) -> u16 {
+        // The reference multiplies in f32 and rounds the widened f64 with
+        // banker's rounding; reproduce exactly.
+        let scaled = f64::from(self.0 * 65535.0_f32).round_ties_even();
+        let clamped = scaled.clamp(0.0, 65535.0);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        {
+            clamped as u16
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PayloadBytes([u8; 4]);
+
+impl PayloadBytes {
+    const SENTINEL: [u8; 4] = [0xFF, 0xFF, 0xFF, 0xFF];
+
+    fn encode(input: &RemoteInputMessage) -> Self {
+        if input.event_type.is_key_or_command() {
+            return Self(input.key_code.to_be_bytes());
+        }
+        let x = CoordinateScalar(input.normalized_x);
+        let y = CoordinateScalar(input.normalized_y);
+        if input.event_type == InputEventType::MouseMoveRelative {
+            let xb = x.pack_relative().to_be_bytes();
+            let yb = y.pack_relative().to_be_bytes();
+            return Self([xb[0], xb[1], yb[0], yb[1]]);
+        }
+        if input.normalized_x < 0.0 || input.normalized_y < 0.0 {
+            return Self(Self::SENTINEL);
+        }
+        let xb = x.pack_absolute().to_be_bytes();
+        let yb = y.pack_absolute().to_be_bytes();
+        Self([xb[0], xb[1], yb[0], yb[1]])
+    }
+
+    fn decode_into(self, message: &mut RemoteInputMessage) {
+        let payload = self.0;
+        if message.event_type.is_key_or_command() {
+            message.key_code = i32::from_be_bytes(payload);
+            return;
+        }
+        if message.event_type == InputEventType::MouseMoveRelative {
+            message.normalized_x = f32::from(i16::from_be_bytes([payload[0], payload[1]]));
+            message.normalized_y = f32::from(i16::from_be_bytes([payload[2], payload[3]]));
+            return;
+        }
+        if payload == Self::SENTINEL {
             message.normalized_x = -1.0;
             message.normalized_y = -1.0;
         } else {
+            let packed_x = u16::from_be_bytes([payload[0], payload[1]]);
+            let packed_y = u16::from_be_bytes([payload[2], payload[3]]);
             message.normalized_x = f32::from(packed_x) / 65535.0;
             message.normalized_y = f32::from(packed_y) / 65535.0;
         }
     }
-
-    Ok((header, message))
 }
 
 #[cfg(test)]
@@ -231,39 +252,50 @@ mod tests {
 
     use super::*;
 
-    fn write(input: &RemoteInputMessage, sequence: u64, timestamp: u64) -> [u8; PACKET_SIZE] {
+    fn encode_packet(input: &RemoteInputMessage, header: Lsi2PacketHeader) -> [u8; PACKET_SIZE] {
         let mut buffer = [0_u8; PACKET_SIZE];
-        write_packet(&mut buffer, sequence, timestamp, input).unwrap();
+        write_packet(&mut buffer, header.sequence_number, header.timestamp, input).unwrap();
         buffer
     }
 
     #[test]
-    fn golden_vector_absolute_mouse_move() {
+    fn golden_vectors_match_reference_wire_layout() {
         // Cross-checked with Python struct.pack (big-endian, banker's rounding).
-        let input = RemoteInputMessage {
-            event_type: InputEventType::MouseMove,
-            normalized_x: 0.5432,
-            normalized_y: 0.8765,
-            ..RemoteInputMessage::default()
-        };
-        assert_eq!(
-            write(&input, 42, 1_234_567_890).to_vec(),
-            hex("4c534932000000000000002a00000000499602d2010000008b0fe061")
-        );
-    }
+        let cases = [
+            (
+                RemoteInputMessage {
+                    event_type: InputEventType::MouseMove,
+                    normalized_x: 0.5432,
+                    normalized_y: 0.8765,
+                    ..RemoteInputMessage::default()
+                },
+                Lsi2PacketHeader {
+                    sequence_number: 42,
+                    timestamp: 1_234_567_890,
+                },
+                HexLiteral("4c534932000000000000002a00000000499602d2010000008b0fe061"),
+            ),
+            (
+                RemoteInputMessage {
+                    event_type: InputEventType::MouseMoveRelative,
+                    normalized_x: -35.0,
+                    normalized_y: 82.0,
+                    ..RemoteInputMessage::default()
+                },
+                Lsi2PacketHeader {
+                    sequence_number: 12,
+                    timestamp: 3456,
+                },
+                HexLiteral("4c534932000000000000000c0000000000000d8007000000ffdd0052"),
+            ),
+        ];
 
-    #[test]
-    fn golden_vector_relative_move() {
-        let input = RemoteInputMessage {
-            event_type: InputEventType::MouseMoveRelative,
-            normalized_x: -35.0,
-            normalized_y: 82.0,
-            ..RemoteInputMessage::default()
-        };
-        assert_eq!(
-            write(&input, 12, 3456).to_vec(),
-            hex("4c534932000000000000000c0000000000000d8007000000ffdd0052")
-        );
+        for (input, header, expected_hex) in cases {
+            assert_eq!(
+                encode_packet(&input, header).to_vec(),
+                expected_hex.decode()
+            );
+        }
     }
 
     #[test]
@@ -274,55 +306,64 @@ mod tests {
             normalized_y: 0.8765,
             ..RemoteInputMessage::default()
         };
-        let packet = write(&input, 42, 1_234_567_890);
+        let expected_header = Lsi2PacketHeader {
+            sequence_number: 42,
+            timestamp: 1_234_567_890,
+        };
+        let packet = encode_packet(&input, expected_header);
         let (header, parsed) = read_packet(&packet).unwrap();
-        assert_eq!(header.sequence_number, 42);
-        assert_eq!(header.timestamp, 1_234_567_890);
-        assert_eq!(parsed.event_type, InputEventType::MouseMove);
+        assert_eq!(
+            (header, parsed.event_type),
+            (expected_header, InputEventType::MouseMove)
+        );
         assert!((parsed.normalized_x - input.normalized_x).abs() < 0.001);
         assert!((parsed.normalized_y - input.normalized_y).abs() < 0.001);
     }
 
     #[test]
-    fn relative_move_round_trip_preserves_signed_deltas() {
-        let input = RemoteInputMessage {
-            event_type: InputEventType::MouseMoveRelative,
-            normalized_x: -35.0,
-            normalized_y: 82.0,
-            ..RemoteInputMessage::default()
-        };
-        let packet = write(&input, 12, 3456);
-        let (_, parsed) = read_packet(&packet).unwrap();
-        assert_eq!(parsed.event_type, InputEventType::MouseMoveRelative);
-        assert_eq!(parsed.normalized_x, -35.0);
-        assert_eq!(parsed.normalized_y, 82.0);
-    }
+    fn exact_payload_events_round_trip_without_loss() {
+        let cases = [
+            (
+                Lsi2PacketHeader {
+                    sequence_number: 12,
+                    timestamp: 3456,
+                },
+                RemoteInputMessage {
+                    event_type: InputEventType::MouseMoveRelative,
+                    normalized_x: -35.0,
+                    normalized_y: 82.0,
+                    ..RemoteInputMessage::default()
+                },
+            ),
+            (
+                Lsi2PacketHeader {
+                    sequence_number: 100,
+                    timestamp: 200,
+                },
+                RemoteInputMessage {
+                    event_type: InputEventType::KeyDown,
+                    key_code: 0x41,
+                    ..RemoteInputMessage::default()
+                },
+            ),
+            (
+                Lsi2PacketHeader {
+                    sequence_number: 777,
+                    timestamp: 888,
+                },
+                RemoteInputMessage {
+                    event_type: InputEventType::SecureDesktopState,
+                    key_code: 21,
+                    ..RemoteInputMessage::default()
+                },
+            ),
+        ];
 
-    #[test]
-    fn key_down_round_trip_preserves_key_code() {
-        let input = RemoteInputMessage {
-            event_type: InputEventType::KeyDown,
-            key_code: 0x41,
-            ..RemoteInputMessage::default()
-        };
-        let packet = write(&input, 100, 200);
-        let (header, parsed) = read_packet(&packet).unwrap();
-        assert_eq!(header.sequence_number, 100);
-        assert_eq!(parsed.key_code, 0x41);
-    }
-
-    #[test]
-    fn secure_desktop_state_round_trip() {
-        let input = RemoteInputMessage {
-            event_type: InputEventType::SecureDesktopState,
-            key_code: 21,
-            ..RemoteInputMessage::default()
-        };
-        let packet = write(&input, 777, 888);
-        let (header, parsed) = read_packet(&packet).unwrap();
-        assert_eq!(header.sequence_number, 777);
-        assert_eq!(parsed.event_type, InputEventType::SecureDesktopState);
-        assert_eq!(parsed.key_code, 21);
+        for (expected_header, expected_message) in cases {
+            let packet = encode_packet(&expected_message, expected_header);
+            let (header, parsed) = read_packet(&packet).unwrap();
+            assert_eq!((header, parsed), (expected_header, expected_message));
+        }
     }
 
     #[test]
@@ -370,36 +411,44 @@ mod tests {
     }
 
     #[test]
-    fn negative_absolute_coordinates_use_the_sentinel() {
-        let input = RemoteInputMessage {
-            event_type: InputEventType::MouseMove,
-            normalized_x: -1.0,
-            normalized_y: -1.0,
-            ..RemoteInputMessage::default()
-        };
-        let (_, parsed) = read_packet(&write(&input, 11, 21)).unwrap();
-        assert_eq!(parsed.normalized_x, -1.0);
-        assert_eq!(parsed.normalized_y, -1.0);
+    fn coordinate_edge_cases_round_trip_with_reference_rules() {
+        // Negative absolute coordinates pack as 0xFFFF sentinel -> (-1.0, -1.0);
+        // relative coordinates round half to even (40.5 -> 40, 41.5 -> 42).
+        let cases = [
+            (
+                InputEventType::MouseMove,
+                (-1.0_f32, -1.0_f32),
+                (-1.0_f32, -1.0_f32),
+            ),
+            (
+                InputEventType::MouseMoveRelative,
+                (40.5, 41.5),
+                (40.0, 42.0),
+            ),
+        ];
+
+        for (event_type, (in_x, in_y), expected) in cases {
+            let input = RemoteInputMessage {
+                event_type,
+                normalized_x: in_x,
+                normalized_y: in_y,
+                ..RemoteInputMessage::default()
+            };
+            let packet = encode_packet(&input, Lsi2PacketHeader::default());
+            let (_, parsed) = read_packet(&packet).unwrap();
+            assert_eq!((parsed.normalized_x, parsed.normalized_y), expected);
+        }
     }
 
-    #[test]
-    fn relative_coordinates_round_half_to_even() {
-        // 40.5 -> 40 and 41.5 -> 42, exactly like Math.Round in .NET.
-        let input = RemoteInputMessage {
-            event_type: InputEventType::MouseMoveRelative,
-            normalized_x: 40.5,
-            normalized_y: 41.5,
-            ..RemoteInputMessage::default()
-        };
-        let (_, parsed) = read_packet(&write(&input, 0, 0)).unwrap();
-        assert_eq!(parsed.normalized_x, 40.0);
-        assert_eq!(parsed.normalized_y, 42.0);
-    }
+    #[derive(Clone, Copy)]
+    struct HexLiteral(&'static str);
 
-    fn hex(value: &str) -> Vec<u8> {
-        (0..value.len())
-            .step_by(2)
-            .map(|index| u8::from_str_radix(&value[index..index + 2], 16).unwrap())
-            .collect()
+    impl HexLiteral {
+        fn decode(self) -> Vec<u8> {
+            (0..self.0.len())
+                .step_by(2)
+                .map(|index| u8::from_str_radix(&self.0[index..index + 2], 16).unwrap())
+                .collect()
+        }
     }
 }

@@ -39,8 +39,7 @@ pub fn scale_bgra_bilinear(
             blend_bilinear_pixel(
                 source,
                 width,
-                (x0, x1, weight_x),
-                (y0, y1, weight_y),
+                ((x0, x1, weight_x), (y0, y1, weight_y)),
                 &mut scaled[target_offset..target_offset + 4],
             );
         }
@@ -81,8 +80,7 @@ fn bilinear_axis(coord: usize, src_len: usize, dst_len: usize) -> (usize, usize,
 fn blend_bilinear_pixel(
     source: &[u8],
     width: usize,
-    (x0, x1, weight_x): (usize, usize, f64),
-    (y0, y1, weight_y): (usize, usize, f64),
+    ((x0, x1, weight_x), (y0, y1, weight_y)): ((usize, usize, f64), (usize, usize, f64)),
     dst: &mut [u8],
 ) {
     let tl = &source[(y0 * width + x0) * 4..];
@@ -90,8 +88,10 @@ fn blend_bilinear_pixel(
     let bl = &source[(y1 * width + x0) * 4..];
     let br = &source[(y1 * width + x1) * 4..];
     for channel in 0..4 {
-        let top = f64::from(tl[channel]) + (f64::from(tr[channel]) - f64::from(tl[channel])) * weight_x;
-        let bottom = f64::from(bl[channel]) + (f64::from(br[channel]) - f64::from(bl[channel])) * weight_x;
+        let top =
+            f64::from(tl[channel]) + (f64::from(tr[channel]) - f64::from(tl[channel])) * weight_x;
+        let bottom =
+            f64::from(bl[channel]) + (f64::from(br[channel]) - f64::from(bl[channel])) * weight_x;
         dst[channel] = to_u8(top + (bottom - top) * weight_y);
     }
 }

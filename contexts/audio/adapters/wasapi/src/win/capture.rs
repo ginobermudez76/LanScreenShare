@@ -44,7 +44,7 @@ use super::{
     AudioEvent, ComApartment, MixFormat, copy_buffer, format_ptr, now_millis, read_mix_format,
     wave_format_extensible,
 };
-use crate::convert::{self, AudioFormatSpec, PROCESS_SAMPLE_RATES};
+use crate::convert::{self, AudioFormatSpec, CapturedChunkMeta, PROCESS_SAMPLE_RATES};
 
 /// One-second buffer requested from process loopback, like the reference.
 const PROCESS_BUFFER_DURATION_HNS: i64 = 10_000_000;
@@ -84,18 +84,17 @@ impl WasapiAudioCapture {
         let thread_stop = Arc::clone(&stop);
         let (ready_sender, ready_receiver) = mpsc::sync_channel(1);
 
+        let args = CaptureWorkerArgs {
+            stop: thread_stop,
+            running,
+            process_id,
+            explicit_process,
+            observer,
+            ready: ready_sender,
+        };
         let thread = std::thread::Builder::new()
             .name("wasapi-capture".to_owned())
-            .spawn(move || {
-                run_capture(
-                    &thread_stop,
-                    &running,
-                    process_id,
-                    explicit_process,
-                    observer,
-                    &ready_sender,
-                );
-            })
+            .spawn(move || run_capture(args))
             .map_err(|error| {
                 AudioServiceError::new(format!("cannot spawn capture thread: {error}"))
             })?;
@@ -158,27 +157,29 @@ struct CaptureSession {
     thread: JoinHandle<()>,
 }
 
-/// Resolves the capture mode and runs it until `stop` is set.
-fn run_capture(
-    stop: &AtomicBool,
-    running: &AtomicBool,
+struct CaptureWorkerArgs {
+    stop: Arc<AtomicBool>,
+    running: Arc<AtomicBool>,
     process_id: u32,
     explicit_process: bool,
     observer: Arc<dyn AudioObserver>,
-    ready: &mpsc::SyncSender<Result<(), String>>,
-) {
+    ready: mpsc::SyncSender<Result<(), String>>,
+}
+
+/// Resolves the capture mode and runs it until `stop` is set.
+fn run_capture(args: CaptureWorkerArgs) {
     let apartment = match ComApartment::initialize_mta() {
         Ok(apartment) => apartment,
         Err(error) => {
-            let _ = ready.send(Err(error));
+            let _ = args.ready.send(Err(error));
             return;
         }
     };
 
-    let started = match start_process_capture(process_id, Arc::clone(&observer)) {
+    let started = match start_process_capture(args.process_id, Arc::clone(&args.observer)) {
         Ok(engine) => Ok(engine),
-        Err(process_error) if explicit_process => Err(process_error),
-        Err(process_error) => start_global_capture(observer).map_err(|global_error| {
+        Err(process_error) if args.explicit_process => Err(process_error),
+        Err(process_error) => start_global_capture(args.observer).map_err(|global_error| {
             format!(
                 "process loopback failed ({process_error}); system loopback failed \
                  ({global_error})"
@@ -188,14 +189,14 @@ fn run_capture(
 
     match started {
         Ok(engine) => {
-            running.store(true, Ordering::SeqCst);
+            args.running.store(true, Ordering::SeqCst);
             // Clears the flag even if an observer panics on this thread.
-            let _running_guard = RunningGuard(running);
-            let _ = ready.send(Ok(()));
-            engine.run(stop);
+            let _running_guard = RunningGuard(&args.running);
+            let _ = args.ready.send(Ok(()));
+            engine.run(&args.stop);
         }
         Err(error) => {
-            let _ = ready.send(Err(error));
+            let _ = args.ready.send(Err(error));
         }
     }
 
@@ -466,46 +467,72 @@ impl CaptureEngine {
     }
 
     /// Drains all packets currently queued in the capture buffer.
-    #[allow(unsafe_code)] // Win32 audio FFI
     fn drain(&mut self) {
-        loop {
-            let Ok(next_packet) = (unsafe { self.capture.GetNextPacketSize() }) else {
+        while self.has_queued_packet() {
+            let Some(buffer) = self.read_next_packet() else {
                 return;
             };
-            if next_packet == 0 {
-                return;
-            }
-
-            let mut data: *mut u8 = ptr::null_mut();
-            let mut frames = 0_u32;
-            let mut flags = 0_u32;
-            if unsafe {
-                self.capture
-                    .GetBuffer(&raw mut data, &raw mut frames, &raw mut flags, None, None)
-            }
-            .is_err()
-            {
-                return;
-            }
-
-            let byte_count = usize::try_from(frames).unwrap_or(0) * self.format.frame_bytes();
-            let mut buffer = vec![0_u8; byte_count];
-            if flags & SILENT_FLAG == 0 && !data.is_null() && byte_count > 0 {
-                #[allow(unsafe_code)] // Win32 audio buffer copy
-                unsafe {
-                    copy_buffer(data, buffer.as_mut_ptr(), byte_count);
-                }
-            }
-            let _ = unsafe { self.capture.ReleaseBuffer(frames) };
-
-            if byte_count > 0 {
-                self.observer.on_audio_captured(convert::captured_chunk(
-                    buffer,
-                    self.format,
-                    self.source,
-                    now_millis(),
-                ));
+            if !buffer.is_empty() {
+                let meta = CapturedChunkMeta {
+                    format: self.format,
+                    source: self.source,
+                    timestamp: now_millis(),
+                };
+                self.observer
+                    .on_audio_captured(convert::captured_chunk(buffer, meta));
             }
         }
     }
+
+    #[allow(unsafe_code)] // Win32 audio FFI
+    fn has_queued_packet(&self) -> bool {
+        matches!(unsafe { self.capture.GetNextPacketSize() }, Ok(size) if size > 0)
+    }
+
+    #[allow(unsafe_code)] // Win32 audio FFI
+    fn read_next_packet(&self) -> Option<Vec<u8>> {
+        let mut data: *mut u8 = ptr::null_mut();
+        let mut frames = 0_u32;
+        let mut flags = 0_u32;
+        unsafe {
+            self.capture
+                .GetBuffer(&raw mut data, &raw mut frames, &raw mut flags, None, None)
+        }
+        .ok()?;
+
+        let buffer = copy_captured_bytes(
+            RawCaptureBuffer {
+                data,
+                frames,
+                flags,
+            },
+            self.format.frame_bytes(),
+        );
+        let _ = unsafe { self.capture.ReleaseBuffer(frames) };
+        Some(buffer)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct RawCaptureBuffer {
+    data: *const u8,
+    frames: u32,
+    flags: u32,
+}
+
+fn copy_captured_bytes(raw: RawCaptureBuffer, frame_bytes: usize) -> Vec<u8> {
+    let byte_count = usize::try_from(raw.frames).unwrap_or(0) * frame_bytes;
+    if byte_count == 0 {
+        return Vec::new();
+    }
+
+    let mut buffer = vec![0_u8; byte_count];
+    let is_audible = raw.flags & SILENT_FLAG == 0;
+    if is_audible && !raw.data.is_null() {
+        #[allow(unsafe_code)] // Win32 audio buffer copy
+        unsafe {
+            copy_buffer(raw.data, buffer.as_mut_ptr(), byte_count);
+        }
+    }
+    buffer
 }

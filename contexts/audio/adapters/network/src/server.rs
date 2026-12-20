@@ -120,8 +120,13 @@ impl AudioChannelServer {
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
         let mut stream = stream;
-        let session_id =
-            server_handshake(&mut stream, &peer_fingerprint, self.authority.as_ref()).await?;
+        let session_id = server_handshake(
+            &mut stream,
+            shared_kernel::channel::ChannelType::Audio,
+            &peer_fingerprint,
+            self.authority.as_ref(),
+        )
+        .await?;
 
         let client_id = format!(
             "client-{}",

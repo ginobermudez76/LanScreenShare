@@ -121,10 +121,10 @@ pub fn extract_dual_pass_sprites(
     else {
         return ExtractedCursorBuffers::default();
     };
-    if expected_bytes == 0
-        || on_black_bgra.len() < expected_bytes
-        || on_white_bgra.len() < expected_bytes
-    {
+    if expected_bytes == 0 {
+        return ExtractedCursorBuffers::default();
+    }
+    if on_black_bgra.len() < expected_bytes || on_white_bgra.len() < expected_bytes {
         return ExtractedCursorBuffers::default();
     }
 
@@ -282,7 +282,10 @@ pub fn cursor_destination(
     sprite: &CursorSprite,
     target: &CursorRenderTarget,
 ) -> Option<CursorDest> {
-    if !sample.is_visible || sprite.width == 0 || sprite.height == 0 {
+    if !sample.is_visible {
+        return None;
+    }
+    if sprite.width == 0 || sprite.height == 0 {
         return None;
     }
 
@@ -331,7 +334,8 @@ pub fn blit_cursor(
                 continue;
             };
             let sprite_x = sprite_index(dx, destination.width, sprite.width);
-            blit_cursor_pixel(frame, frame_width, (frame_x, frame_y), sprite, (sprite_x, sprite_y));
+            let frame_offset = (frame_y * frame_width + frame_x) * 4;
+            blit_cursor_pixel(frame, frame_offset, sprite, (sprite_x, sprite_y));
         }
     }
 }
@@ -358,19 +362,19 @@ fn can_blit_cursor(
 }
 
 fn mapped_frame_coord(origin: i32, delta: i32, limit: usize) -> Option<usize> {
-    let coord = origin.checked_add(delta).and_then(|v| usize::try_from(v).ok())?;
+    let coord = origin
+        .checked_add(delta)
+        .and_then(|v| usize::try_from(v).ok())?;
     (coord < limit).then_some(coord)
 }
 
 fn blit_cursor_pixel(
     frame: &mut [u8],
-    frame_width: usize,
-    (frame_x, frame_y): (usize, usize),
+    frame_offset: usize,
     sprite: &CursorSprite,
     (sprite_x, sprite_y): (usize, usize),
 ) {
     let source_offset = (sprite_y * sprite.width + sprite_x) * 4;
-    let frame_offset = (frame_y * frame_width + frame_x) * 4;
     let (Some(source_pixel), Some(frame_pixel)) = (
         sprite.color_bgra.get(source_offset..source_offset + 4),
         frame.get_mut(frame_offset..frame_offset + 4),

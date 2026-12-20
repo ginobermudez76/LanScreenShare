@@ -27,7 +27,7 @@ use windows::Win32::Media::Audio::{
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 
 use super::{AudioEvent, ComApartment, MixFormat, read_mix_format};
-use crate::convert::{self, AudioFormatSpec};
+use crate::convert::{self, AudioFormatSpec, BufferDurationMs, SampleEncoding, VolumeLevel};
 
 /// 50 ms render buffer (the reference asks `WasapiOut` for 25 ms).
 const PLAYBACK_BUFFER_DURATION_HNS: i64 = 500_000;
@@ -96,15 +96,15 @@ impl AudioPlayerService for WasapiAudioPlayer {
     }
 
     fn volume(&self) -> f32 {
-        self.lock().volume
+        self.lock().volume.raw()
     }
 
     fn set_volume(&mut self, volume: f32) {
-        self.lock().volume = convert::clamp_volume(volume);
+        self.lock().volume = VolumeLevel::clamped(volume);
     }
 
     fn current_buffered_duration_ms(&self) -> i32 {
-        convert::truncate_millis(self.lock().buffered_ms)
+        self.lock().buffered.truncated_i32()
     }
 
     fn play_chunk(&mut self, chunk: &CapturedAudioChunk) {
@@ -114,25 +114,31 @@ impl AudioPlayerService for WasapiAudioPlayer {
         self.ensure_worker();
 
         let mut state = self.lock();
-        let volume = if state.muted { 0.0 } else { state.volume };
+        let volume = if state.muted {
+            VolumeLevel::MUTED
+        } else {
+            state.volume
+        };
         let mut data = chunk.data.clone();
-        convert::apply_volume(&mut data, chunk.audio_format, chunk.bits_per_sample, volume);
+        convert::apply_volume(&mut data, SampleEncoding::from_chunk(chunk), volume);
 
         // The reference drops everything buffered once it is over 80 ms.
-        if convert::should_clear_buffer(state.buffered_ms) {
+        if state.buffered.should_clear_buffer() {
             state.queue.clear();
-            state.buffered_ms = 0.0;
+            state.buffered = BufferDurationMs::default();
         }
 
         let format = convert::spec_from_chunk(chunk);
-        state.buffered_ms += convert::chunk_duration_ms(data.len(), format);
+        state.buffered = state
+            .buffered
+            .plus(BufferDurationMs::from_chunk_bytes(&data, format));
         state.queue.push_back(QueuedChunk { data, format });
     }
 
     fn clear_buffer(&mut self) {
         let mut state = self.lock();
         state.queue.clear();
-        state.buffered_ms = 0.0;
+        state.buffered = BufferDurationMs::default();
     }
 
     fn stop(&mut self) {
@@ -142,7 +148,7 @@ impl AudioPlayerService for WasapiAudioPlayer {
         }
         let mut state = self.lock();
         state.queue.clear();
-        state.buffered_ms = 0.0;
+        state.buffered = BufferDurationMs::default();
         state.format = None;
         state.playing = false;
     }
@@ -166,10 +172,10 @@ struct QueuedChunk {
 
 struct PlaybackState {
     queue: VecDeque<QueuedChunk>,
-    buffered_ms: f64,
+    buffered: BufferDurationMs,
     format: Option<AudioFormatSpec>,
     playing: bool,
-    volume: f32,
+    volume: VolumeLevel,
     muted: bool,
 }
 
@@ -177,10 +183,10 @@ impl Default for PlaybackState {
     fn default() -> Self {
         Self {
             queue: VecDeque::new(),
-            buffered_ms: 0.0,
+            buffered: BufferDurationMs::default(),
             format: None,
             playing: false,
-            volume: 1.0,
+            volume: VolumeLevel::UNITY,
             muted: false,
         }
     }
@@ -211,7 +217,7 @@ fn playback_worker(stop: &AtomicBool, state: &Arc<Mutex<PlaybackState>>) {
                 // reference when `WasapiOut.Init` throws.
                 let mut state = lock_poisoned(state);
                 state.queue.clear();
-                state.buffered_ms = 0.0;
+                state.buffered = BufferDurationMs::default();
                 drop(state);
                 std::thread::sleep(Duration::from_millis(IDLE_POLL_MS));
             }
@@ -228,7 +234,7 @@ fn playback_worker(stop: &AtomicBool, state: &Arc<Mutex<PlaybackState>>) {
     }
     let mut state = lock_poisoned(state);
     state.queue.clear();
-    state.buffered_ms = 0.0;
+    state.buffered = BufferDurationMs::default();
     state.format = None;
     state.playing = false;
     drop(state);
@@ -376,9 +382,12 @@ impl Renderer {
                 };
                 // The chunk leaves the managed buffer as soon as it is taken
                 // for playback, like BufferedWaveProvider.
-                state.buffered_ms = (state.buffered_ms
-                    - convert::chunk_duration_ms(chunk.data.len(), chunk.format))
-                .max(0.0);
+                state.buffered = state
+                    .buffered
+                    .saturating_sub(BufferDurationMs::from_chunk_bytes(
+                        &chunk.data,
+                        chunk.format,
+                    ));
                 chunk
             };
 

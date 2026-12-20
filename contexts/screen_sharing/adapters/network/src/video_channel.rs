@@ -51,15 +51,16 @@ pub enum ChannelError {
 
 impl std::fmt::Display for ChannelError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(error) => write!(f, "video channel I/O error: {error}"),
-            Self::InvalidFrame { magic, data_length } => {
-                write!(
-                    f,
-                    "invalid video frame (magic 0x{magic:08X}, length {data_length})"
-                )
-            }
+        if let Self::Io(error) = self {
+            return write!(f, "video channel I/O error: {error}");
         }
+        let Self::InvalidFrame { magic, data_length } = self else {
+            unreachable!()
+        };
+        write!(
+            f,
+            "invalid video frame (magic 0x{magic:08X}, length {data_length})"
+        )
     }
 }
 
@@ -76,6 +77,8 @@ impl From<std::io::Error> for ChannelError {
 pub enum WriteError {
     /// The stream failed.
     Io(std::io::Error),
+    /// Payload length is outside `1..=MAX_PAYLOAD_SIZE`.
+    InvalidPayloadLength(usize),
     /// `header.data_length` does not match the payload length.
     LengthMismatch {
         /// Declared length.
@@ -89,6 +92,12 @@ impl std::fmt::Display for WriteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Io(error) => write!(f, "video channel I/O error: {error}"),
+            Self::InvalidPayloadLength(len) => {
+                write!(
+                    f,
+                    "video payload length {len} is outside 1..={MAX_PAYLOAD_SIZE}"
+                )
+            }
             Self::LengthMismatch { header, data } => {
                 write!(
                     f,
@@ -208,7 +217,11 @@ where
         header: &VideoHeader,
         data: &[u8],
     ) -> Result<(), WriteError> {
-        let actual = i32::try_from(data.len()).unwrap_or(i32::MAX);
+        if data.is_empty() || data.len() > MAX_PAYLOAD_SIZE {
+            return Err(WriteError::InvalidPayloadLength(data.len()));
+        }
+        let actual =
+            i32::try_from(data.len()).map_err(|_| WriteError::InvalidPayloadLength(data.len()))?;
         if header.data_length != actual {
             return Err(WriteError::LengthMismatch {
                 header: header.data_length,
@@ -322,74 +335,35 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn invalid_magic_is_rejected() {
-        let (stream_a, stream_b) = duplex(4096);
-        let mut sender = VideoChannel::new(stream_a);
-        let mut receiver = VideoChannel::new(stream_b);
+    async fn malformed_headers_are_rejected_as_invalid_frames() {
+        let invalid_headers = [
+            [0xFF_u8; HEADER_SIZE],
+            frame_header(0).serialize(),
+            VideoHeader {
+                magic: MAGIC_PERMISSIONS,
+                data_length: 4,
+                ..VideoHeader::default()
+            }
+            .serialize(),
+            VideoHeader {
+                magic: MAGIC_END,
+                data_length: 1,
+                ..VideoHeader::default()
+            }
+            .serialize(),
+        ];
 
-        sender
-            .stream
-            .write_all(&[0xFF_u8; HEADER_SIZE])
-            .await
-            .unwrap();
+        for raw_header in invalid_headers {
+            let (stream_a, stream_b) = duplex(4096);
+            let mut sender = VideoChannel::new(stream_a);
+            let mut receiver = VideoChannel::new(stream_b);
+            sender.stream.write_all(&raw_header).await.unwrap();
 
-        assert!(matches!(
-            receiver.next_event().await,
-            Err(ChannelError::InvalidFrame { .. })
-        ));
-    }
-
-    #[tokio::test]
-    async fn zero_length_frame_is_rejected() {
-        let (stream_a, stream_b) = duplex(4096);
-        let mut sender = VideoChannel::new(stream_a);
-        let mut receiver = VideoChannel::new(stream_b);
-
-        let header = frame_header(0);
-        sender.stream.write_all(&header.serialize()).await.unwrap();
-
-        assert!(matches!(
-            receiver.next_event().await,
-            Err(ChannelError::InvalidFrame { .. })
-        ));
-    }
-
-    #[tokio::test]
-    async fn permissions_packet_with_payload_is_rejected() {
-        let (stream_a, stream_b) = duplex(4096);
-        let mut sender = VideoChannel::new(stream_a);
-        let mut receiver = VideoChannel::new(stream_b);
-
-        let header = VideoHeader {
-            magic: MAGIC_PERMISSIONS,
-            data_length: 4,
-            ..VideoHeader::default()
-        };
-        sender.stream.write_all(&header.serialize()).await.unwrap();
-
-        assert!(matches!(
-            receiver.next_event().await,
-            Err(ChannelError::InvalidFrame { .. })
-        ));
-    }
-
-    #[tokio::test]
-    async fn end_of_stream_with_payload_is_rejected() {
-        let (stream_a, stream_b) = duplex(4096);
-        let mut sender = VideoChannel::new(stream_a);
-        let mut receiver = VideoChannel::new(stream_b);
-
-        let header = VideoHeader {
-            magic: MAGIC_END,
-            data_length: 1,
-            ..VideoHeader::default()
-        };
-        sender.stream.write_all(&header.serialize()).await.unwrap();
-
-        assert!(matches!(
-            receiver.next_event().await,
-            Err(ChannelError::InvalidFrame { .. })
-        ));
+            assert!(matches!(
+                receiver.next_event().await,
+                Err(ChannelError::InvalidFrame { .. })
+            ));
+        }
     }
 
     #[tokio::test]
@@ -400,6 +374,10 @@ mod tests {
         assert!(matches!(
             sender.write_frame(&header, &[1, 2]).await,
             Err(WriteError::LengthMismatch { .. })
+        ));
+        assert!(matches!(
+            sender.write_frame(&frame_header(0), &[]).await,
+            Err(WriteError::InvalidPayloadLength(0))
         ));
     }
 }

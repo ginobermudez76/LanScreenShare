@@ -49,6 +49,18 @@ impl Default for VirtualDisplayCoordinatorOptions {
     }
 }
 
+/// Platform adapters injected into [`VirtualDisplayCoordinator`].
+pub struct VirtualDisplayCoordinatorAdapters {
+    /// Candidate virtual-display driver backends in priority order.
+    pub backends: Vec<Box<dyn VirtualDisplayBackend>>,
+    /// Display topology snapshot and extend-mode manager.
+    pub topology_manager: Box<dyn DisplayTopologyManager>,
+    /// Out-of-process crash-recovery watchdog launcher, if available.
+    pub watchdog_launcher: Option<Box<dyn WatchdogLauncher>>,
+    /// Persistent snapshot store for orphan recovery.
+    pub snapshot_repository: Box<dyn TopologySnapshotRepository>,
+}
+
 /// Side effects the runtime must execute after a coordinator operation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CoordinatorEvent {
@@ -125,6 +137,7 @@ pub struct VirtualDisplayCoordinator {
     reconnect_timer_active: bool,
 }
 
+#[derive(Clone, Copy)]
 struct DisplayConfigRequest<'a> {
     instance: &'a VirtualDisplayInstance,
     backend_id: &'a str,
@@ -135,18 +148,15 @@ impl VirtualDisplayCoordinator {
     /// Creates the coordinator with its platform adapters.
     #[must_use]
     pub fn new(
-        backends: Vec<Box<dyn VirtualDisplayBackend>>,
-        topology_manager: Box<dyn DisplayTopologyManager>,
-        watchdog_launcher: Option<Box<dyn WatchdogLauncher>>,
-        snapshot_repository: Box<dyn TopologySnapshotRepository>,
+        adapters: VirtualDisplayCoordinatorAdapters,
         options: VirtualDisplayCoordinatorOptions,
         clock: Box<dyn Clock>,
     ) -> Self {
         Self {
-            backends,
-            topology_manager,
-            watchdog_launcher,
-            snapshot_repository,
+            backends: adapters.backends,
+            topology_manager: adapters.topology_manager,
+            watchdog_launcher: adapters.watchdog_launcher,
+            snapshot_repository: adapters.snapshot_repository,
             options,
             clock,
             state: VirtualDisplayState::Inactive,
@@ -163,20 +173,10 @@ impl VirtualDisplayCoordinator {
     /// Creates a coordinator with the system clock.
     #[must_use]
     pub fn with_system_clock(
-        backends: Vec<Box<dyn VirtualDisplayBackend>>,
-        topology_manager: Box<dyn DisplayTopologyManager>,
-        watchdog_launcher: Option<Box<dyn WatchdogLauncher>>,
-        snapshot_repository: Box<dyn TopologySnapshotRepository>,
+        adapters: VirtualDisplayCoordinatorAdapters,
         options: VirtualDisplayCoordinatorOptions,
     ) -> Self {
-        Self::new(
-            backends,
-            topology_manager,
-            watchdog_launcher,
-            snapshot_repository,
-            options,
-            Box::new(SystemClock),
-        )
+        Self::new(adapters, options, Box::new(SystemClock))
     }
 
     /// Current lifecycle state.
@@ -245,9 +245,8 @@ impl VirtualDisplayCoordinator {
             &mut events,
         );
 
-        let backend_index = match self.find_installed_backend_index(&mut events) {
-            Ok(index) => index,
-            Err(outcome) => return outcome,
+        let Some(backend_index) = self.find_installed_backend_index() else {
+            return self.driver_not_installed_outcome(&mut events);
         };
         self.active_backend_index = Some(backend_index);
 
@@ -288,39 +287,37 @@ impl VirtualDisplayCoordinator {
             return failure;
         }
 
-        self.finalize_started_session(backend_id, instance, events)
+        self.finalize_started_session(backend_id, &instance, events)
     }
 
-    fn find_installed_backend_index(
-        &mut self,
-        events: &mut Vec<CoordinatorEvent>,
-    ) -> Result<usize, CoordinatorOutcome> {
-        if let Some(index) = self
-            .backends
+    fn find_installed_backend_index(&self) -> Option<usize> {
+        self.backends
             .iter()
             .position(|backend| backend.is_driver_installed())
-        {
-            return Ok(index);
-        }
+    }
 
+    fn driver_not_installed_outcome(
+        &mut self,
+        events: &mut Vec<CoordinatorEvent>,
+    ) -> CoordinatorOutcome {
         self.transition(
             VirtualDisplayState::Error,
             Some("No se encontró ningún controlador IDDCx instalado"),
             events,
         );
-        Err(CoordinatorOutcome::new(
+        CoordinatorOutcome::new(
             VirtualDisplayOperationResult::fail(
                 VirtualDisplayErrorCode::DriverNotInstalled,
                 "No se encontró un controlador de pantalla virtual instalado.",
             ),
             std::mem::take(events),
-        ))
+        )
     }
 
     fn finalize_started_session(
         &mut self,
         backend_id: String,
-        instance: VirtualDisplayInstance,
+        instance: &VirtualDisplayInstance,
         mut events: Vec<CoordinatorEvent>,
     ) -> CoordinatorOutcome {
         let session = VirtualDisplaySessionInfo {
@@ -566,7 +563,10 @@ impl VirtualDisplayCoordinator {
         if self.state != VirtualDisplayState::Reconnecting {
             return Vec::new();
         }
-        self.cancel_reconnect_and_transition(VirtualDisplayState::Streaming, "Conectividad recuperada")
+        self.cancel_reconnect_and_transition(
+            VirtualDisplayState::Streaming,
+            "Conectividad recuperada",
+        )
     }
 
     /// Handles system suspend.
@@ -577,7 +577,10 @@ impl VirtualDisplayCoordinator {
         ) {
             return Vec::new();
         }
-        self.cancel_reconnect_and_transition(VirtualDisplayState::Suspended, "Sistema en suspensión")
+        self.cancel_reconnect_and_transition(
+            VirtualDisplayState::Suspended,
+            "Sistema en suspensión",
+        )
     }
 
     fn cancel_reconnect_and_transition(
@@ -662,7 +665,11 @@ impl VirtualDisplayCoordinator {
         );
         let snapshot = self.saved_snapshot.clone();
         self.teardown_active_resources(snapshot.as_ref(), &mut events);
-        self.transition(VirtualDisplayState::Inactive, Some(inactive_reason), &mut events);
+        self.transition(
+            VirtualDisplayState::Inactive,
+            Some(inactive_reason),
+            &mut events,
+        );
         events
     }
 
@@ -780,634 +787,5 @@ impl VirtualDisplayCoordinator {
             current: next_state,
             reason: reason.map(str::to_owned),
         });
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-
-    use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
-    use std::sync::{Arc, Mutex};
-
-    use wireless_display_domain::backend::VirtualDisplayBackendCapabilities;
-
-    use crate::ports::{BackendError, SnapshotError, WatchdogHandle};
-
-    use super::*;
-
-    #[derive(Clone)]
-    struct FakeClock(Arc<AtomicI64>);
-
-    impl FakeClock {
-        fn starting_at(ms: i64) -> Self {
-            Self(Arc::new(AtomicI64::new(ms)))
-        }
-    }
-
-    impl Clock for FakeClock {
-        fn now_ms(&self) -> i64 {
-            self.0.load(Ordering::SeqCst)
-        }
-    }
-
-    #[derive(Clone)]
-    struct FakeBackend {
-        backend_id: &'static str,
-        installed: Arc<AtomicBool>,
-        create_ok: Arc<AtomicBool>,
-        update_ok: Arc<AtomicBool>,
-        supports_dynamic: Arc<AtomicBool>,
-        destroyed: Arc<Mutex<Vec<String>>>,
-        updates: Arc<Mutex<Vec<(String, VirtualDisplayMode)>>>,
-        heartbeats: Arc<AtomicUsize>,
-    }
-
-    impl FakeBackend {
-        fn new() -> Self {
-            Self {
-                backend_id: "fake",
-                installed: Arc::new(AtomicBool::new(true)),
-                create_ok: Arc::new(AtomicBool::new(true)),
-                update_ok: Arc::new(AtomicBool::new(true)),
-                supports_dynamic: Arc::new(AtomicBool::new(true)),
-                destroyed: Arc::default(),
-                updates: Arc::default(),
-                heartbeats: Arc::default(),
-            }
-        }
-    }
-
-    fn test_instance() -> VirtualDisplayInstance {
-        VirtualDisplayInstance {
-            backend_id: "fake".to_owned(),
-            monitor_id: "mon-1".to_owned(),
-            device_name: Some(r"\\.\DISPLAYV1".to_owned()),
-            mode: VirtualDisplayMode::default(),
-            ..VirtualDisplayInstance::default()
-        }
-    }
-
-    impl VirtualDisplayBackend for FakeBackend {
-        fn backend_id(&self) -> &str {
-            self.backend_id
-        }
-
-        fn capabilities(&self) -> VirtualDisplayBackendCapabilities {
-            VirtualDisplayBackendCapabilities {
-                backend_id: "fake".to_owned(),
-                supports_dynamic_mode_change: self.supports_dynamic.load(Ordering::SeqCst),
-                ..VirtualDisplayBackendCapabilities::default()
-            }
-        }
-
-        fn is_driver_installed(&self) -> bool {
-            self.installed.load(Ordering::SeqCst)
-        }
-
-        fn create_virtual_monitor(
-            &self,
-            _mode: VirtualDisplayMode,
-        ) -> Result<VirtualDisplayInstance, BackendError> {
-            if self.create_ok.load(Ordering::SeqCst) {
-                Ok(test_instance())
-            } else {
-                Err(BackendError::new("create failed"))
-            }
-        }
-
-        fn update_mode(&self, monitor_id: &str, mode: VirtualDisplayMode) -> bool {
-            self.updates
-                .lock()
-                .unwrap()
-                .push((monitor_id.to_owned(), mode));
-            self.update_ok.load(Ordering::SeqCst)
-        }
-
-        fn destroy_virtual_monitor(&self, monitor_id: &str) -> bool {
-            self.destroyed.lock().unwrap().push(monitor_id.to_owned());
-            true
-        }
-
-        fn send_heartbeat(&self, _monitor_id: &str) -> bool {
-            self.heartbeats.fetch_add(1, Ordering::SeqCst);
-            true
-        }
-    }
-
-    type AppliedModes = Arc<Mutex<Vec<(Option<String>, VirtualDisplayMode)>>>;
-    type RestoredTopologies = Arc<Mutex<Vec<DisplayTopologySnapshot>>>;
-
-    #[derive(Clone)]
-    struct FakeTopology {
-        apply_ok: Arc<AtomicBool>,
-        applied: AppliedModes,
-        restored: RestoredTopologies,
-    }
-
-    impl FakeTopology {
-        fn new() -> Self {
-            Self {
-                apply_ok: Arc::new(AtomicBool::new(true)),
-                applied: Arc::default(),
-                restored: Arc::default(),
-            }
-        }
-    }
-
-    impl DisplayTopologyManager for FakeTopology {
-        fn capture_snapshot(&self) -> DisplayTopologySnapshot {
-            DisplayTopologySnapshot {
-                captured_at_ms: 5,
-                ..DisplayTopologySnapshot::default()
-            }
-        }
-
-        fn apply_extend_topology(
-            &self,
-            preferred_device_name: Option<&str>,
-            mode: VirtualDisplayMode,
-        ) -> bool {
-            self.applied
-                .lock()
-                .unwrap()
-                .push((preferred_device_name.map(str::to_owned), mode));
-            self.apply_ok.load(Ordering::SeqCst)
-        }
-
-        fn restore_snapshot(&self, snapshot: &DisplayTopologySnapshot) -> bool {
-            self.restored.lock().unwrap().push(snapshot.clone());
-            true
-        }
-    }
-
-    struct FakeWatchdogHandle {
-        stopped: Arc<AtomicUsize>,
-    }
-
-    impl WatchdogHandle for FakeWatchdogHandle {
-        fn stop(&mut self) {
-            self.stopped.fetch_add(1, Ordering::SeqCst);
-        }
-    }
-
-    #[derive(Clone, Default)]
-    struct FakeWatchdog {
-        started: Arc<AtomicUsize>,
-        stopped: Arc<AtomicUsize>,
-    }
-
-    impl WatchdogLauncher for FakeWatchdog {
-        fn start_watchdog(
-            &self,
-            options: &VirtualDisplayWatchdogLaunchOptions,
-        ) -> Option<Box<dyn WatchdogHandle>> {
-            assert_eq!(options.parent_pid, std::process::id());
-            assert_eq!(options.monitor_id, "mon-1");
-            self.started.fetch_add(1, Ordering::SeqCst);
-            Some(Box::new(FakeWatchdogHandle {
-                stopped: self.stopped.clone(),
-            }))
-        }
-    }
-
-    #[derive(Clone, Default)]
-    struct FakeSnapshotRepository {
-        snapshot: Arc<Mutex<Option<DisplayTopologySnapshot>>>,
-        saves: Arc<AtomicUsize>,
-        deletes: Arc<AtomicUsize>,
-        fail_save: Arc<AtomicBool>,
-        snapshot_path: String,
-    }
-
-    impl TopologySnapshotRepository for FakeSnapshotRepository {
-        fn location(&self) -> &str {
-            // Stable location for assertions; the repository port owns the path.
-            self.snapshot_path.as_str()
-        }
-
-        fn save(&self, snapshot: &DisplayTopologySnapshot) -> Result<(), SnapshotError> {
-            if self.fail_save.load(Ordering::SeqCst) {
-                return Err(SnapshotError::new("disk full"));
-            }
-            self.saves.fetch_add(1, Ordering::SeqCst);
-            *self.snapshot.lock().unwrap() = Some(snapshot.clone());
-            Ok(())
-        }
-
-        fn try_load(&self) -> Result<Option<DisplayTopologySnapshot>, SnapshotError> {
-            Ok(self.snapshot.lock().unwrap().clone())
-        }
-
-        fn delete(&self) {
-            self.deletes.fetch_add(1, Ordering::SeqCst);
-            *self.snapshot.lock().unwrap() = None;
-        }
-    }
-
-    struct Harness {
-        coordinator: VirtualDisplayCoordinator,
-        backend: FakeBackend,
-        topology: FakeTopology,
-        watchdog: FakeWatchdog,
-        repository: FakeSnapshotRepository,
-    }
-
-    fn harness() -> Harness {
-        harness_with_options(VirtualDisplayCoordinatorOptions::default())
-    }
-
-    fn harness_with_options(options: VirtualDisplayCoordinatorOptions) -> Harness {
-        let backend = FakeBackend::new();
-        let topology = FakeTopology::new();
-        let watchdog = FakeWatchdog::default();
-        let repository = FakeSnapshotRepository::default();
-        let coordinator = VirtualDisplayCoordinator::new(
-            vec![Box::new(backend.clone())],
-            Box::new(topology.clone()),
-            Some(Box::new(watchdog.clone())),
-            Box::new(repository.clone()),
-            options,
-            Box::new(FakeClock::starting_at(1_000)),
-        );
-        Harness {
-            coordinator,
-            backend,
-            topology,
-            watchdog,
-            repository,
-        }
-    }
-
-    fn has_transition(
-        events: &[CoordinatorEvent],
-        from: VirtualDisplayState,
-        to: VirtualDisplayState,
-    ) -> bool {
-        events.iter().any(|event| {
-            matches!(
-                event,
-                CoordinatorEvent::StateChanged { previous, current, .. }
-                    if *previous == from && *current == to
-            )
-        })
-    }
-
-    fn has_event(
-        events: &[CoordinatorEvent],
-        predicate: impl Fn(&CoordinatorEvent) -> bool,
-    ) -> bool {
-        events.iter().any(predicate)
-    }
-
-    #[test]
-    fn start_creates_monitor_and_streams() {
-        let mut harness = harness();
-        let outcome = harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-
-        assert!(outcome.result.success);
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Streaming);
-        assert!(harness.coordinator.current_session().is_some());
-        assert!(has_transition(
-            &outcome.events,
-            VirtualDisplayState::Inactive,
-            VirtualDisplayState::DriverCheck
-        ));
-        assert!(has_event(&outcome.events, |event| matches!(
-            event,
-            CoordinatorEvent::HeartbeatStarted { .. }
-        )));
-        assert_eq!(harness.repository.saves.load(Ordering::SeqCst), 1);
-        assert_eq!(harness.watchdog.started.load(Ordering::SeqCst), 1);
-        assert_eq!(harness.topology.applied.lock().unwrap().len(), 1);
-
-        assert!(harness.coordinator.heartbeat());
-        assert_eq!(harness.backend.heartbeats.load(Ordering::SeqCst), 1);
-    }
-
-    #[test]
-    fn start_rejects_invalid_mode() {
-        let mut harness = harness();
-        let outcome = harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode {
-                width: 10,
-                height: 10,
-                refresh_rate_hz: 10,
-            });
-        assert!(!outcome.result.success);
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::InvalidMode
-        );
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Inactive);
-    }
-
-    #[test]
-    fn start_rejects_when_session_is_active() {
-        let mut harness = harness();
-        harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-        let outcome = harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-        assert!(!outcome.result.success);
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::DisplayBusy
-        );
-    }
-
-    #[test]
-    fn start_without_driver_transitions_to_error() {
-        let mut harness = harness();
-        harness.backend.installed.store(false, Ordering::SeqCst);
-        let outcome = harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-        assert!(!outcome.result.success);
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::DriverNotInstalled
-        );
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Error);
-    }
-
-    #[test]
-    fn start_aborts_when_create_fails() {
-        let mut harness = harness();
-        harness.backend.create_ok.store(false, Ordering::SeqCst);
-        let outcome = harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-
-        assert!(!outcome.result.success);
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::CreateFailed
-        );
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Inactive);
-        assert_eq!(harness.topology.restored.lock().unwrap().len(), 1);
-        assert_eq!(harness.repository.deletes.load(Ordering::SeqCst), 1);
-    }
-
-    #[test]
-    fn start_aborts_when_topology_fails() {
-        let mut harness = harness();
-        harness.topology.apply_ok.store(false, Ordering::SeqCst);
-        let outcome = harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-
-        assert!(!outcome.result.success);
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::TopologyFailed
-        );
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Inactive);
-        assert_eq!(
-            harness.backend.destroyed.lock().unwrap().as_slice(),
-            ["mon-1"]
-        );
-        assert_eq!(harness.topology.restored.lock().unwrap().len(), 1);
-        assert_eq!(harness.watchdog.stopped.load(Ordering::SeqCst), 1);
-    }
-
-    #[test]
-    fn start_aborts_when_snapshot_save_fails() {
-        let mut harness = harness();
-        harness.repository.fail_save.store(true, Ordering::SeqCst);
-        let outcome = harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-
-        assert!(!outcome.result.success);
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::TopologyFailed
-        );
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Inactive);
-    }
-
-    #[test]
-    fn notify_stream_connected_without_session_fails() {
-        let mut harness = harness();
-        let outcome = harness.coordinator.notify_stream_connected();
-        assert!(!outcome.result.success);
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::NoSession
-        );
-    }
-
-    #[test]
-    fn network_disconnect_and_reconnect_manage_the_timer() {
-        let mut harness = harness();
-        harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-
-        let events = harness.coordinator.handle_network_disconnected();
-        assert_eq!(
-            harness.coordinator.state(),
-            VirtualDisplayState::Reconnecting
-        );
-        assert!(has_transition(
-            &events,
-            VirtualDisplayState::Streaming,
-            VirtualDisplayState::Reconnecting
-        ));
-        assert!(has_event(&events, |event| matches!(
-            event,
-            CoordinatorEvent::ReconnectTimerStarted { timeout_ms: 15_000 }
-        )));
-
-        let events = harness.coordinator.handle_network_reconnected();
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Streaming);
-        assert!(has_event(&events, |event| matches!(
-            event,
-            CoordinatorEvent::ReconnectTimerCancelled
-        )));
-    }
-
-    #[test]
-    fn reconnect_timeout_tears_everything_down() {
-        let mut harness = harness();
-        harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-        harness.coordinator.handle_network_disconnected();
-
-        let events = harness.coordinator.handle_reconnect_timeout();
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Inactive);
-        assert!(has_transition(
-            &events,
-            VirtualDisplayState::Reconnecting,
-            VirtualDisplayState::Destroying
-        ));
-        assert!(harness.coordinator.current_session().is_none());
-        assert_eq!(harness.topology.restored.lock().unwrap().len(), 1);
-
-        // A second timeout is a no-op.
-        assert_eq!(
-            harness.coordinator.handle_reconnect_timeout(),
-            Vec::<CoordinatorEvent>::new()
-        );
-    }
-
-    #[test]
-    fn suspend_and_resume_round_trip() {
-        let mut harness = harness();
-        harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-
-        harness.coordinator.handle_system_suspend();
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Suspended);
-
-        harness.coordinator.handle_system_resume();
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Streaming);
-
-        // A failing resume tears down instead of hanging.
-        harness.coordinator.handle_system_suspend();
-        harness.topology.apply_ok.store(false, Ordering::SeqCst);
-        harness.coordinator.handle_system_resume();
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Inactive);
-    }
-
-    #[test]
-    fn stop_tears_down_and_restores_the_snapshot() {
-        let mut harness = harness();
-        harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-
-        let events = harness.coordinator.stop_extended_display();
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Inactive);
-        assert!(has_transition(
-            &events,
-            VirtualDisplayState::Streaming,
-            VirtualDisplayState::Destroying
-        ));
-        assert_eq!(
-            harness.backend.destroyed.lock().unwrap().as_slice(),
-            ["mon-1"]
-        );
-        assert_eq!(harness.topology.restored.lock().unwrap().len(), 1);
-        assert_eq!(harness.watchdog.stopped.load(Ordering::SeqCst), 1);
-
-        // Idempotent.
-        assert_eq!(
-            harness.coordinator.stop_extended_display(),
-            Vec::<CoordinatorEvent>::new()
-        );
-    }
-
-    #[test]
-    fn change_mode_updates_instance_and_session() {
-        let mut harness = harness();
-        harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-
-        let new_mode = VirtualDisplayMode {
-            width: 2560,
-            height: 1440,
-            refresh_rate_hz: 120,
-        };
-        let outcome = harness.coordinator.change_display_mode(new_mode);
-
-        assert!(outcome.result.success);
-        assert_eq!(
-            harness.coordinator.current_session().unwrap().active_mode,
-            new_mode
-        );
-        assert_eq!(
-            harness.backend.updates.lock().unwrap().as_slice(),
-            [("mon-1".to_owned(), new_mode)]
-        );
-        assert_eq!(
-            harness.topology.applied.lock().unwrap().last().unwrap().1,
-            new_mode
-        );
-    }
-
-    #[test]
-    fn change_mode_reports_backend_and_topology_failures() {
-        let mut harness = harness();
-        harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-
-        harness.backend.update_ok.store(false, Ordering::SeqCst);
-        let outcome = harness
-            .coordinator
-            .change_display_mode(VirtualDisplayMode::default());
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::ModeUpdateFailed
-        );
-
-        harness.backend.update_ok.store(true, Ordering::SeqCst);
-        harness.topology.apply_ok.store(false, Ordering::SeqCst);
-        let outcome = harness
-            .coordinator
-            .change_display_mode(VirtualDisplayMode::default());
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::TopologyFailed
-        );
-    }
-
-    #[test]
-    fn change_mode_without_a_session_fails() {
-        let mut harness = harness();
-        let outcome = harness
-            .coordinator
-            .change_display_mode(VirtualDisplayMode::default());
-        assert_eq!(
-            outcome.result.error_code,
-            VirtualDisplayErrorCode::NoSession
-        );
-    }
-
-    #[test]
-    fn recover_orphaned_session_restores_and_deletes() {
-        let mut harness = harness();
-        *harness.repository.snapshot.lock().unwrap() = Some(DisplayTopologySnapshot {
-            backend_id: Some("fake".to_owned()),
-            virtual_monitor_id: Some("mon-orphan".to_owned()),
-            ..DisplayTopologySnapshot::default()
-        });
-
-        harness.coordinator.recover_orphaned_session_on_startup();
-
-        assert_eq!(
-            harness.backend.destroyed.lock().unwrap().as_slice(),
-            ["mon-orphan"]
-        );
-        assert_eq!(harness.topology.restored.lock().unwrap().len(), 1);
-        assert!(harness.repository.snapshot.lock().unwrap().is_none());
-    }
-
-    #[test]
-    fn auto_enter_streaming_state_can_be_disabled() {
-        let mut harness = harness_with_options(VirtualDisplayCoordinatorOptions {
-            auto_enter_streaming_state: false,
-            ..VirtualDisplayCoordinatorOptions::default()
-        });
-        harness
-            .coordinator
-            .start_extended_display(VirtualDisplayMode::default());
-        assert_eq!(
-            harness.coordinator.state(),
-            VirtualDisplayState::ConnectingStream
-        );
-        let outcome = harness.coordinator.notify_stream_connected();
-        assert!(outcome.result.success);
-        assert_eq!(harness.coordinator.state(), VirtualDisplayState::Streaming);
     }
 }

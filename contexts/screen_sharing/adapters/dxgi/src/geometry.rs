@@ -90,11 +90,9 @@ pub fn needs_resize(target_width: i32, target_height: i32, width: i32, height: i
 /// Final frame dimensions after applying a profile.
 #[must_use]
 pub fn scale_dimensions(
-    width: i32,
-    height: i32,
+    (width, height): (i32, i32),
     scale: f64,
-    custom_target_width: i32,
-    custom_target_height: i32,
+    (custom_target_width, custom_target_height): (i32, i32),
 ) -> (i32, i32) {
     let target_width = compute_target_dimension(custom_target_width, width, scale);
     let target_height = compute_target_dimension(custom_target_height, height, scale);
@@ -169,9 +167,12 @@ mod tests {
 
     #[test]
     fn scale_dimensions_keeps_native_size_when_nothing_changes() {
-        assert_eq!(scale_dimensions(1920, 1080, 1.0, 0, 0), (1920, 1080));
-        assert_eq!(scale_dimensions(1920, 1080, 0.5, 0, 0), (960, 540));
-        assert_eq!(scale_dimensions(1920, 1080, 0.5, 640, 0), (640, 540));
-        assert_eq!(scale_dimensions(1920, 1080, 1.0, 1920, 1080), (1920, 1080));
+        assert_eq!(scale_dimensions((1920, 1080), 1.0, (0, 0)), (1920, 1080));
+        assert_eq!(scale_dimensions((1920, 1080), 0.5, (0, 0)), (960, 540));
+        assert_eq!(scale_dimensions((1920, 1080), 0.5, (640, 0)), (640, 540));
+        assert_eq!(
+            scale_dimensions((1920, 1080), 1.0, (1920, 1080)),
+            (1920, 1080)
+        );
     }
 }

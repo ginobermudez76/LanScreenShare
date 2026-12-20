@@ -5,7 +5,9 @@
 //! bytes, and the reverse for sending. Connection management, broadcast and
 //! attachment stay in the composition layer.
 
-use audio_domain::protocol::{AudioHeader, CapturedAudioChunk, HEADER_SIZE, serialize_packet};
+use audio_domain::protocol::{
+    AudioHeader, CapturedAudioChunk, HEADER_SIZE, MAX_AUDIO_PAYLOAD_SIZE, serialize_packet,
+};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// Why a packet could not be read or written.
@@ -15,6 +17,8 @@ pub enum ChannelError {
     Io(std::io::Error),
     /// The header was invalid (bad magic, impossible length).
     InvalidHeader,
+    /// Outgoing audio payload length is outside `1..=MAX_AUDIO_PAYLOAD_SIZE`.
+    InvalidPayloadLength(usize),
 }
 
 impl std::fmt::Display for ChannelError {
@@ -22,6 +26,12 @@ impl std::fmt::Display for ChannelError {
         match self {
             Self::Io(error) => write!(f, "audio channel I/O error: {error}"),
             Self::InvalidHeader => f.write_str("invalid LSA1 packet header"),
+            Self::InvalidPayloadLength(len) => {
+                write!(
+                    f,
+                    "audio payload length {len} is outside 1..={MAX_AUDIO_PAYLOAD_SIZE}"
+                )
+            }
         }
     }
 }
@@ -92,8 +102,13 @@ where
     ///
     /// # Errors
     ///
-    /// Returns [`ChannelError::Io`] when the stream fails.
+    /// Returns [`ChannelError::InvalidPayloadLength`] when `chunk.data` is
+    /// empty or exceeds [`MAX_AUDIO_PAYLOAD_SIZE`], or [`ChannelError::Io`]
+    /// when the stream fails.
     pub async fn write_chunk(&mut self, chunk: &CapturedAudioChunk) -> Result<(), ChannelError> {
+        if chunk.data.is_empty() || chunk.data.len() > MAX_AUDIO_PAYLOAD_SIZE {
+            return Err(ChannelError::InvalidPayloadLength(chunk.data.len()));
+        }
         let packet = serialize_packet(chunk, None);
         self.stream.write_all(&packet).await?;
         self.stream.flush().await?;

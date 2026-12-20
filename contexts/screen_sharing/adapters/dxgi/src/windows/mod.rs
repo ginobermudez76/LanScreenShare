@@ -160,26 +160,19 @@ impl ScreenCaptureService for DxgiScreenCapture {
         *self.profile.lock().unwrap_or_else(PoisonError::into_inner) = profile.clone();
         self.running.store(true, Ordering::SeqCst);
 
-        let running = Arc::clone(&self.running);
-        let settings = Arc::clone(&self.profile);
-        let target = Arc::clone(&self.target);
-        let include_cursor = Arc::clone(&self.include_cursor);
-        let force_keyframe = Arc::clone(&self.force_keyframe);
-        let last_error = Arc::clone(&self.last_error);
+        let worker_state = CaptureWorkerState {
+            running: Arc::clone(&self.running),
+            profile: Arc::clone(&self.profile),
+            target: Arc::clone(&self.target),
+            include_cursor: Arc::clone(&self.include_cursor),
+            force_keyframe: Arc::clone(&self.force_keyframe),
+            last_error: Arc::clone(&self.last_error),
+            observer,
+        };
 
         let spawned = std::thread::Builder::new()
             .name("dxgi-capture".to_owned())
-            .spawn(move || {
-                capture_main(
-                    &running,
-                    &settings,
-                    &target,
-                    &include_cursor,
-                    &force_keyframe,
-                    &last_error,
-                    observer.as_ref(),
-                );
-            });
+            .spawn(move || capture_main(&worker_state));
 
         match spawned {
             Ok(handle) => {
@@ -221,58 +214,52 @@ impl Drop for DxgiScreenCapture {
     }
 }
 
-fn capture_main(
-    running: &AtomicBool,
-    profile: &Mutex<CaptureProfile>,
-    target: &Mutex<DxgiTarget>,
-    include_cursor: &AtomicBool,
-    force_keyframe: &AtomicBool,
-    last_error: &Mutex<Option<String>>,
-    observer: &dyn CaptureObserver,
-) {
+struct CaptureWorkerState {
+    running: Arc<AtomicBool>,
+    profile: Arc<Mutex<CaptureProfile>>,
+    target: Arc<Mutex<DxgiTarget>>,
+    include_cursor: Arc<AtomicBool>,
+    force_keyframe: Arc<AtomicBool>,
+    last_error: Arc<Mutex<Option<String>>>,
+    observer: Arc<dyn CaptureObserver>,
+}
+
+fn capture_main(state: &CaptureWorkerState) {
     let _com = ComGuard::new();
     let _mmcss = MmcssGuard::new();
     let mut fps_tracker = HostFpsTracker::new(0);
     let fps_epoch = Instant::now();
     let mut secure_desktop_active = false;
 
-    while running.load(Ordering::SeqCst) {
+    while state.running.load(Ordering::SeqCst) {
         let attachment = attach_to_input_desktop();
         let disposition = resolve_dxgi_disposition(attachment.is_secure, attachment.attached);
         if disposition == DxgiDesktopDisposition::PauseUnauthorizedSecureDesktop {
             if !secure_desktop_active {
-                observer.on_secure_desktop_changed(true);
+                state.observer.on_secure_desktop_changed(true);
                 secure_desktop_active = true;
             }
-            wait_for_secure_desktop_exit(running);
+            wait_for_secure_desktop_exit(&state.running);
             continue;
         }
         if secure_desktop_active {
-            observer.on_secure_desktop_changed(false);
+            state.observer.on_secure_desktop_changed(false);
             secure_desktop_active = false;
         }
 
-        let target_snapshot = target
+        let target_snapshot = state
+            .target
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
         match DxgiSession::create(&target_snapshot) {
             Ok(session) => {
-                store_last_error(last_error, None);
-                run_session(
-                    &session,
-                    running,
-                    profile,
-                    include_cursor,
-                    force_keyframe,
-                    observer,
-                    &mut fps_tracker,
-                    fps_epoch,
-                );
+                store_last_error(&state.last_error, None);
+                run_session(&session, state, &mut fps_tracker, fps_epoch);
             }
             Err(error) => {
-                store_last_error(last_error, Some(error.message().to_owned()));
-                sleep_interruptible(SESSION_RETRY_DELAY, running);
+                store_last_error(&state.last_error, Some(error.message().to_owned()));
+                sleep_interruptible(SESSION_RETRY_DELAY, &state.running);
             }
         }
     }
@@ -284,14 +271,9 @@ fn wait_for_secure_desktop_exit(running: &AtomicBool) {
     }
 }
 
-#[allow(clippy::too_many_arguments)] // capture-loop state mirrors the reference
 fn run_session(
     session: &DxgiSession,
-    running: &AtomicBool,
-    profile: &Mutex<CaptureProfile>,
-    include_cursor: &AtomicBool,
-    force_keyframe: &AtomicBool,
-    observer: &dyn CaptureObserver,
+    state: &CaptureWorkerState,
     fps_tracker: &mut HostFpsTracker,
     fps_epoch: Instant,
 ) {
@@ -301,9 +283,10 @@ fn run_session(
     let mut sprite_cache = CursorSpriteCache::new(64);
     let bounds = session.bounds();
 
-    while running.load(Ordering::SeqCst) {
+    while state.running.load(Ordering::SeqCst) {
         let iteration = Instant::now();
-        let settings = profile
+        let settings = state
+            .profile
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
@@ -316,12 +299,15 @@ fn run_session(
             break;
         }
 
-        let cursor_sample = include_cursor.load(Ordering::SeqCst).then(sample_cursor);
+        let cursor_sample = state
+            .include_cursor
+            .load(Ordering::SeqCst)
+            .then(sample_cursor);
         let cursor_moved = cursor_sample
             .as_ref()
             .is_some_and(|sample| should_redraw_cursor(sample, &bounds, &mut cursor_state));
 
-        let force_keyframe_now = force_keyframe.load(Ordering::SeqCst);
+        let force_keyframe_now = state.force_keyframe.load(Ordering::SeqCst);
         let keep_alive_ms = elapsed_ms(keep_alive);
         let codec_is_h264 = settings.codec.eq_ignore_ascii_case("h264");
 
@@ -335,9 +321,7 @@ fn run_session(
                 keep_alive_elapsed_ms: keep_alive_ms,
             },
         ) {
-            // The reference consumes the keyframe request when it processes
-            // a frame, whether or not the encode succeeds.
-            force_keyframe.store(false, Ordering::SeqCst);
+            state.force_keyframe.store(false, Ordering::SeqCst);
             keep_alive = Instant::now();
 
             if let Some(mut frame) = process_frame(
@@ -348,13 +332,13 @@ fn run_session(
             ) {
                 frame.host_frame_time_ms = i32::try_from(elapsed_ms(iteration)).unwrap_or(i32::MAX);
                 frame.host_fps = fps_tracker.record_frame(elapsed_ms(fps_epoch));
-                observer.on_frame_captured(frame);
+                state.observer.on_frame_captured(frame);
             }
         }
 
         let elapsed = elapsed_ms(iteration);
         if elapsed < interval {
-            sleep_interruptible(Duration::from_millis(interval - elapsed), running);
+            sleep_interruptible(Duration::from_millis(interval - elapsed), &state.running);
         }
     }
 }
@@ -372,11 +356,9 @@ fn process_frame(
 
     let scale = normalize_resolution_scale(profile.resolution_scale);
     let (target_width, target_height) = scale_dimensions(
-        bounds.width,
-        bounds.height,
+        (bounds.width, bounds.height),
         scale,
-        profile.target_width,
-        profile.target_height,
+        (profile.target_width, profile.target_height),
     );
 
     let (mut data, final_width, final_height) =

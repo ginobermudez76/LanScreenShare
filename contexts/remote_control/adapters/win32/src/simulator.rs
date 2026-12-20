@@ -22,6 +22,80 @@ use crate::coordinates::{
     rounded_relative,
 };
 
+#[derive(Clone, Copy)]
+struct NormalizedPoint {
+    x: f32,
+    y: f32,
+}
+
+impl NormalizedPoint {
+    fn from_input(input: &RemoteInputMessage) -> Self {
+        Self {
+            x: input.normalized_x,
+            y: input.normalized_y,
+        }
+    }
+
+    fn is_non_negative(self) -> bool {
+        self.x >= 0.0 && self.y >= 0.0
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ScreenPoint {
+    x: i32,
+    y: i32,
+}
+
+#[derive(Clone, Copy)]
+struct PixelDelta {
+    dx: i32,
+    dy: i32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PressState {
+    Pressed,
+    Released,
+}
+
+impl PressState {
+    fn is_down(self) -> bool {
+        self == Self::Pressed
+    }
+}
+
+#[derive(Clone, Copy)]
+struct MouseButtonAction {
+    button: RemoteMouseButton,
+    state: PressState,
+    position: NormalizedPoint,
+}
+
+#[derive(Clone, Copy)]
+struct MouseWheelAction {
+    wheel_delta: i16,
+    position: NormalizedPoint,
+}
+
+#[derive(Clone, Copy)]
+struct KeyAction {
+    key_code: i32,
+    state: PressState,
+}
+
+#[derive(Clone, Copy)]
+struct RawMouseInput {
+    flags: MOUSE_EVENT_FLAGS,
+    mouse_data: u32,
+}
+
+#[derive(Clone, Copy)]
+struct RawKeyInput {
+    virtual_key: VIRTUAL_KEY,
+    state: PressState,
+}
+
 /// `SendInput`-based input simulator.
 pub struct Win32InputSimulator {
     target_source: Option<CaptureSource>,
@@ -50,28 +124,28 @@ impl Win32InputSimulator {
             .is_some_and(|source| source.width > 0 && source.height > 0)
     }
 
-    fn send_mouse_move(&self, normalized_x: f32, normalized_y: f32) {
-        if self.try_send_mouse_move_to_window(normalized_x, normalized_y) {
+    fn send_mouse_move(&self, position: NormalizedPoint) {
+        if self.try_send_mouse_move_to_window(position) {
             return;
         }
-        if self.try_send_mouse_move_to_bounds(normalized_x, normalized_y) {
+        if self.try_send_mouse_move_to_bounds(position) {
             return;
         }
         let (screen_width, screen_height) = screen_size();
-        set_cursor_position(
-            normalized_to_pixel(normalized_x, screen_width),
-            normalized_to_pixel(normalized_y, screen_height),
-        );
+        set_cursor_position(ScreenPoint {
+            x: normalized_to_pixel(position.x, screen_width),
+            y: normalized_to_pixel(position.y, screen_height),
+        });
     }
 
-    fn try_send_mouse_move_to_window(&self, normalized_x: f32, normalized_y: f32) -> bool {
+    fn try_send_mouse_move_to_window(&self, position: NormalizedPoint) -> bool {
         if !self.is_target_window_valid() {
             return false;
         }
         let Some(source) = &self.target_source else {
             return false;
         };
-        let window = hwnd(source.handle);
+        let window = hwnd_from_source(source);
         let (Some(client_rect), Some(origin)) = (client_rect(window), client_to_screen(window))
         else {
             return false;
@@ -79,52 +153,52 @@ impl Win32InputSimulator {
 
         let width = client_rect.right - client_rect.left;
         let height = client_rect.bottom - client_rect.top;
-        set_cursor_position(
-            origin.x + normalized_to_pixel(normalized_x, width),
-            origin.y + normalized_to_pixel(normalized_y, height),
-        );
+        set_cursor_position(ScreenPoint {
+            x: origin.x + normalized_to_pixel(position.x, width),
+            y: origin.y + normalized_to_pixel(position.y, height),
+        });
         true
     }
 
-    fn try_send_mouse_move_to_bounds(&self, normalized_x: f32, normalized_y: f32) -> bool {
+    fn try_send_mouse_move_to_bounds(&self, position: NormalizedPoint) -> bool {
         if !self.is_target_bounds_valid() {
             return false;
         }
         let Some(source) = &self.target_source else {
             return false;
         };
-        set_cursor_position(
-            source.x + normalized_to_pixel(normalized_x, source.width),
-            source.y + normalized_to_pixel(normalized_y, source.height),
-        );
+        set_cursor_position(ScreenPoint {
+            x: source.x + normalized_to_pixel(position.x, source.width),
+            y: source.y + normalized_to_pixel(position.y, source.height),
+        });
         true
     }
 
-    fn send_mouse_button(
-        &mut self,
-        button: RemoteMouseButton,
-        is_down: bool,
-        (normalized_x, normalized_y): (f32, f32),
-    ) {
-        if normalized_x >= 0.0 && normalized_y >= 0.0 {
-            self.send_mouse_move(normalized_x, normalized_y);
+    fn send_mouse_button(&mut self, action: MouseButtonAction) {
+        if action.position.is_non_negative() {
+            self.send_mouse_move(action.position);
         }
 
+        let is_down = action.state.is_down();
         if is_down {
             self.focus_target_window();
         }
 
         let flag = if is_down {
-            mouse_button_down_flag(button)
+            mouse_button_down_flag(action.button)
         } else {
-            mouse_button_up_flag(button)
+            mouse_button_up_flag(action.button)
         };
         let Some(flag) = flag else {
             return;
         };
 
-        if send_mouse_input(flag, 0) > 0 {
-            self.tracker.record_mouse_button(button, is_down);
+        let raw = RawMouseInput {
+            flags: MOUSE_EVENT_FLAGS(flag),
+            mouse_data: 0,
+        };
+        if send_mouse_input(raw) > 0 {
+            self.tracker.record_mouse_button(action.button, is_down);
         }
     }
 
@@ -133,28 +207,36 @@ impl Win32InputSimulator {
             return;
         }
         if let Some(source) = &self.target_source {
-            set_foreground_window(hwnd(source.handle));
+            set_foreground_window(hwnd_from_source(source));
         }
     }
 
-    fn send_mouse_wheel(&self, wheel_delta: i16, normalized_x: f32, normalized_y: f32) {
-        if normalized_x >= 0.0 && normalized_y >= 0.0 {
-            self.send_mouse_move(normalized_x, normalized_y);
+    fn send_mouse_wheel(&self, action: MouseWheelAction) {
+        if action.position.is_non_negative() {
+            self.send_mouse_move(action.position);
         }
         // The reference casts the signed delta to u32 bit-wise.
-        let wheel_data = u32::from_ne_bytes(i32::from(wheel_delta).to_ne_bytes());
-        send_mouse_input(MOUSEEVENTF_WHEEL.0, wheel_data);
+        let wheel_data = u32::from_ne_bytes(i32::from(action.wheel_delta).to_ne_bytes());
+        send_mouse_input(RawMouseInput {
+            flags: MOUSEEVENTF_WHEEL,
+            mouse_data: wheel_data,
+        });
     }
 
-    fn send_keyboard(&mut self, key_code: i32, is_down: bool) {
-        if !is_valid_key_code(key_code) {
+    fn send_keyboard(&mut self, action: KeyAction) {
+        if !is_valid_key_code(action.key_code) {
             return;
         }
-        let Ok(virtual_key) = u16::try_from(key_code) else {
+        let Ok(virtual_key) = u16::try_from(action.key_code) else {
             return;
         };
-        if send_key_input(virtual_key, is_down) > 0 {
-            self.tracker.record_key(key_code, is_down);
+        let raw = RawKeyInput {
+            virtual_key: VIRTUAL_KEY(virtual_key),
+            state: action.state,
+        };
+        if send_key_input(raw) > 0 {
+            self.tracker
+                .record_key(action.key_code, action.state.is_down());
         }
     }
 }
@@ -167,25 +249,35 @@ impl Default for Win32InputSimulator {
 
 impl InputSimulatorService for Win32InputSimulator {
     fn simulate_input(&mut self, input: &RemoteInputMessage) {
+        let position = NormalizedPoint::from_input(input);
         match input.event_type {
-            InputEventType::MouseMove => {
-                self.send_mouse_move(input.normalized_x, input.normalized_y);
-            }
-            InputEventType::MouseMoveRelative => send_mouse_move_relative(
-                rounded_relative(input.normalized_x),
-                rounded_relative(input.normalized_y),
-            ),
-            InputEventType::MouseDown => {
-                self.send_mouse_button(input.button, true, (input.normalized_x, input.normalized_y));
-            }
-            InputEventType::MouseUp => {
-                self.send_mouse_button(input.button, false, (input.normalized_x, input.normalized_y));
-            }
-            InputEventType::MouseWheel => {
-                self.send_mouse_wheel(input.wheel_delta, input.normalized_x, input.normalized_y);
-            }
-            InputEventType::KeyDown => self.send_keyboard(input.key_code, true),
-            InputEventType::KeyUp => self.send_keyboard(input.key_code, false),
+            InputEventType::MouseMove => self.send_mouse_move(position),
+            InputEventType::MouseMoveRelative => send_mouse_move_relative(PixelDelta {
+                dx: rounded_relative(input.normalized_x),
+                dy: rounded_relative(input.normalized_y),
+            }),
+            InputEventType::MouseDown => self.send_mouse_button(MouseButtonAction {
+                button: input.button,
+                state: PressState::Pressed,
+                position,
+            }),
+            InputEventType::MouseUp => self.send_mouse_button(MouseButtonAction {
+                button: input.button,
+                state: PressState::Released,
+                position,
+            }),
+            InputEventType::MouseWheel => self.send_mouse_wheel(MouseWheelAction {
+                wheel_delta: input.wheel_delta,
+                position,
+            }),
+            InputEventType::KeyDown => self.send_keyboard(KeyAction {
+                key_code: input.key_code,
+                state: PressState::Pressed,
+            }),
+            InputEventType::KeyUp => self.send_keyboard(KeyAction {
+                key_code: input.key_code,
+                state: PressState::Released,
+            }),
             _ => {}
         }
     }
@@ -202,25 +294,31 @@ impl InputSimulatorService for Win32InputSimulator {
         }
 
         for virtual_key in keys.into_iter().filter_map(|k| u16::try_from(k).ok()) {
-            send_key_input(virtual_key, false);
+            send_key_input(RawKeyInput {
+                virtual_key: VIRTUAL_KEY(virtual_key),
+                state: PressState::Released,
+            });
         }
         for flag in buttons.into_iter().filter_map(mouse_button_up_flag) {
-            send_mouse_input(flag, 0);
+            send_mouse_input(RawMouseInput {
+                flags: MOUSE_EVENT_FLAGS(flag),
+                mouse_data: 0,
+            });
         }
         self.tracker.reset();
     }
 }
 
-fn send_mouse_move_relative(dx: i32, dy: i32) {
-    if dx == 0 && dy == 0 {
+fn send_mouse_move_relative(delta: PixelDelta) {
+    if delta.dx == 0 && delta.dy == 0 {
         return;
     }
     let input = INPUT {
         r#type: INPUT_MOUSE,
         Anonymous: windows::Win32::UI::Input::KeyboardAndMouse::INPUT_0 {
             mi: MOUSEINPUT {
-                dx,
-                dy,
+                dx: delta.dx,
+                dy: delta.dy,
                 mouseData: 0,
                 dwFlags: MOUSEEVENTF_MOVE,
                 time: 0,
@@ -231,15 +329,15 @@ fn send_mouse_move_relative(dx: i32, dy: i32) {
     send_inputs(&[input]);
 }
 
-fn send_mouse_input(flags: u32, mouse_data: u32) -> u32 {
+fn send_mouse_input(event: RawMouseInput) -> u32 {
     let input = INPUT {
         r#type: INPUT_MOUSE,
         Anonymous: windows::Win32::UI::Input::KeyboardAndMouse::INPUT_0 {
             mi: MOUSEINPUT {
                 dx: 0,
                 dy: 0,
-                mouseData: mouse_data,
-                dwFlags: MOUSE_EVENT_FLAGS(flags),
+                mouseData: event.mouse_data,
+                dwFlags: event.flags,
                 time: 0,
                 dwExtraInfo: 0,
             },
@@ -248,14 +346,14 @@ fn send_mouse_input(flags: u32, mouse_data: u32) -> u32 {
     send_inputs(&[input])
 }
 
-fn send_key_input(virtual_key: u16, is_down: bool) -> u32 {
+fn send_key_input(event: RawKeyInput) -> u32 {
     let input = INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: windows::Win32::UI::Input::KeyboardAndMouse::INPUT_0 {
             ki: KEYBDINPUT {
-                wVk: VIRTUAL_KEY(virtual_key),
+                wVk: event.virtual_key,
                 wScan: 0,
-                dwFlags: if is_down {
+                dwFlags: if event.state.is_down() {
                     KEYBD_EVENT_FLAGS(0)
                 } else {
                     KEYEVENTF_KEYUP
@@ -276,10 +374,10 @@ fn send_inputs(inputs: &[INPUT]) -> u32 {
     }
 }
 
-fn set_cursor_position(x: i32, y: i32) {
+fn set_cursor_position(point: ScreenPoint) {
     #[allow(unsafe_code)] // Win32 FFI
     unsafe {
-        let _ = SetCursorPos(x, y);
+        let _ = SetCursorPos(point.x, point.y);
     }
 }
 
@@ -290,8 +388,8 @@ fn screen_size() -> (i32, i32) {
     }
 }
 
-fn hwnd(handle: usize) -> HWND {
-    let raw = isize::try_from(handle).unwrap_or(0);
+fn hwnd_from_source(source: &CaptureSource) -> HWND {
+    let raw = isize::try_from(source.handle).unwrap_or(0);
     HWND(raw as *mut std::ffi::c_void)
 }
 

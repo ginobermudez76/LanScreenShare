@@ -286,7 +286,10 @@ impl<C: Clock> AdaptiveBitrateController<C> {
         }
         if self.current_bitrate_mbps < self.limits.min_mbps {
             let floor = self.limits.min_mbps;
-            return self.apply_bitrate(floor, "Ajuste de límite inferior");
+            return self.apply_bitrate(BitrateUpdate {
+                target_mbps: floor,
+                reason: "Ajuste de límite inferior",
+            });
         }
         Vec::new()
     }
@@ -296,7 +299,10 @@ impl<C: Clock> AdaptiveBitrateController<C> {
         self.limits.max_mbps = mbps.max(self.limits.min_mbps);
         if self.current_bitrate_mbps > self.limits.max_mbps {
             let ceiling = self.limits.max_mbps;
-            return self.apply_bitrate(ceiling, "Ajuste de límite superior");
+            return self.apply_bitrate(BitrateUpdate {
+                target_mbps: ceiling,
+                reason: "Ajuste de límite superior",
+            });
         }
         Vec::new()
     }
@@ -306,7 +312,7 @@ impl<C: Clock> AdaptiveBitrateController<C> {
         self.fps_limits.base_fps = fps.max(self.fps_limits.min_fps);
         if self.target_fps > self.fps_limits.base_fps {
             let base = self.fps_limits.base_fps;
-            return self.set_target_fps(base);
+            return self.set_target_fps(TargetFps(base));
         }
         Vec::new()
     }
@@ -335,9 +341,12 @@ impl<C: Clock> AdaptiveBitrateController<C> {
         if !self.is_enabled {
             return Vec::new();
         }
-        let now = self.clock.now_ms();
-        self.last_drop_time_ms = now;
-        self.handle_severe_congestion("Descarte inmediato en cola del emisor", now)
+        let now = TimestampMs(self.clock.now_ms());
+        self.last_drop_time_ms = now.0;
+        self.handle_severe_congestion(AdjustmentNotice {
+            reason: "Descarte inmediato en cola del emisor",
+            at: now,
+        })
     }
 
     /// Analyzes one telemetry sample from the viewer.
@@ -346,19 +355,20 @@ impl<C: Clock> AdaptiveBitrateController<C> {
             return Vec::new();
         }
 
-        let now = self.clock.now_ms();
+        let now = TimestampMs(self.clock.now_ms());
         let drops_delta = (telemetry.dropped_frames - self.last_observed_dropped_frames).max(0);
         self.last_observed_dropped_frames = telemetry.dropped_frames;
 
         if drops_delta > 0 {
-            self.last_drop_time_ms = now;
-            return self.handle_severe_congestion(
-                &format!("Receptor reportó {drops_delta} fotograma(s) descartado(s)"),
-                now,
-            );
+            self.last_drop_time_ms = now.0;
+            let reason = format!("Receptor reportó {drops_delta} fotograma(s) descartado(s)");
+            return self.handle_severe_congestion(AdjustmentNotice {
+                reason: &reason,
+                at: now,
+            });
         }
 
-        if now - self.last_drop_time_ms < self.cooldowns.decrease_ms {
+        if now.0 - self.last_drop_time_ms < self.cooldowns.decrease_ms {
             return Vec::new();
         }
 
@@ -366,73 +376,85 @@ impl<C: Clock> AdaptiveBitrateController<C> {
             self.baseline_rtt_ms = telemetry.rtt_ms;
         }
 
-        if let Some(events) = self.check_and_handle_rtt_congestion(telemetry.rtt_ms, now) {
+        let sample = RttSample {
+            rtt_ms: telemetry.rtt_ms,
+            at: now,
+        };
+        if let Some(events) = self.check_and_handle_rtt_congestion(sample) {
             return events;
         }
 
-        self.check_and_handle_optimal_network(telemetry, now)
+        self.check_and_handle_optimal_network(sample)
     }
 
-    fn check_and_handle_rtt_congestion(&mut self, rtt: i32, now: i64) -> Option<Vec<AbrEvent>> {
-        if rtt >= self.thresholds.severe_ms {
-            let reason = format!("RTT crítico ({rtt} ms >= {} ms)", self.thresholds.severe_ms);
-            return Some(self.handle_severe_congestion(&reason, now));
+    fn check_and_handle_rtt_congestion(&mut self, sample: RttSample) -> Option<Vec<AbrEvent>> {
+        if sample.rtt_ms >= self.thresholds.severe_ms {
+            let reason = format!(
+                "RTT crítico ({} ms >= {} ms)",
+                sample.rtt_ms, self.thresholds.severe_ms
+            );
+            return Some(self.handle_severe_congestion(AdjustmentNotice {
+                reason: &reason,
+                at: sample.at,
+            }));
         }
-        if self.is_moderate_congestion(rtt) {
-            let reason = format!("RTT elevado ({rtt} ms)");
-            return Some(self.handle_moderate_congestion(&reason, now));
+        if self.is_moderate_congestion(sample) {
+            let reason = format!("RTT elevado ({} ms)", sample.rtt_ms);
+            return Some(self.handle_moderate_congestion(AdjustmentNotice {
+                reason: &reason,
+                at: sample.at,
+            }));
         }
         None
     }
 
-    fn is_moderate_congestion(&self, rtt: i32) -> bool {
-        if rtt >= self.thresholds.congestion_ms {
+    fn is_moderate_congestion(&self, sample: RttSample) -> bool {
+        if sample.rtt_ms >= self.thresholds.congestion_ms {
             return true;
         }
-        rtt > 30 && rtt > self.baseline_rtt_ms + 20
+        sample.rtt_ms > 30 && sample.rtt_ms > self.baseline_rtt_ms + 20
     }
 
-    fn check_and_handle_optimal_network(
-        &mut self,
-        telemetry: &StreamTelemetry,
-        now: i64,
-    ) -> Vec<AbrEvent> {
-        if telemetry.rtt_ms < self.thresholds.optimal_ms
-            && now - self.last_adjustment_time_ms >= self.cooldowns.increase_ms
+    fn check_and_handle_optimal_network(&mut self, sample: RttSample) -> Vec<AbrEvent> {
+        if sample.rtt_ms < self.thresholds.optimal_ms
+            && sample.at.0 - self.last_adjustment_time_ms >= self.cooldowns.increase_ms
         {
-            return self.handle_optimal_network(telemetry.rtt_ms, now);
+            return self.handle_optimal_network(sample);
         }
         Vec::new()
     }
 
-    fn handle_severe_congestion(&mut self, reason: &str, now: i64) -> Vec<AbrEvent> {
+    fn handle_severe_congestion(&mut self, notice: AdjustmentNotice<'_>) -> Vec<AbrEvent> {
         let mut events = Vec::new();
-        if now - self.last_adjustment_time_ms < self.cooldowns.decrease_ms
+        if notice.at.0 - self.last_adjustment_time_ms < self.cooldowns.decrease_ms
             && self.current_state == AbrNetworkState::SevereCongestion
         {
             return events;
         }
 
         self.set_state(AbrNetworkState::SevereCongestion, &mut events);
-        reason.clone_into(&mut self.last_adjustment_reason);
-        self.last_adjustment_time_ms = now;
+        notice.reason.clone_into(&mut self.last_adjustment_reason);
+        self.last_adjustment_time_ms = notice.at.0;
 
         // Aggressive multiplicative decrease (65% of the current bitrate).
-        let scaled = f64::from(self.current_bitrate_mbps) * 0.65;
-        let mut new_bitrate = i32::max(self.limits.min_mbps, round_ties_even(scaled));
+        let scaled = ScaledBitrate(f64::from(self.current_bitrate_mbps) * 0.65);
+        let mut new_bitrate = i32::max(self.limits.min_mbps, scaled.round_ties_even());
         if new_bitrate == self.current_bitrate_mbps
             && self.current_bitrate_mbps > self.limits.min_mbps
         {
             new_bitrate = self.current_bitrate_mbps - 1;
         }
-        events.extend(self.apply_bitrate(new_bitrate, reason));
+        events.extend(self.apply_bitrate(BitrateUpdate {
+            target_mbps: new_bitrate,
+            reason: notice.reason,
+        }));
 
         // If the bitrate is already at the floor, lower FPS defensively.
         if self.current_bitrate_mbps <= self.limits.min_mbps
             && self.target_fps > self.fps_limits.min_fps
         {
             let new_fps = i32::max(self.fps_limits.min_fps, self.target_fps - 15);
-            events.extend(self.set_target_fps(new_fps));
+            events.extend(self.set_target_fps(TargetFps(new_fps)));
         }
 
         // Ask for an IDR frame to clean up decoder artifacts.
@@ -440,38 +462,41 @@ impl<C: Clock> AdaptiveBitrateController<C> {
         events
     }
 
-    fn handle_moderate_congestion(&mut self, reason: &str, now: i64) -> Vec<AbrEvent> {
+    fn handle_moderate_congestion(&mut self, notice: AdjustmentNotice<'_>) -> Vec<AbrEvent> {
         let mut events = Vec::new();
-        if now - self.last_adjustment_time_ms < self.cooldowns.decrease_ms {
+        if notice.at.0 - self.last_adjustment_time_ms < self.cooldowns.decrease_ms {
             return events;
         }
 
         self.set_state(AbrNetworkState::Congested, &mut events);
-        reason.clone_into(&mut self.last_adjustment_reason);
-        self.last_adjustment_time_ms = now;
+        notice.reason.clone_into(&mut self.last_adjustment_reason);
+        self.last_adjustment_time_ms = notice.at.0;
 
         // Smooth preventive decrease (85% or at least 1 Mbps).
-        let scaled = f64::from(self.current_bitrate_mbps) * 0.85;
-        let mut new_bitrate = i32::max(self.limits.min_mbps, round_ties_even(scaled));
+        let scaled = ScaledBitrate(f64::from(self.current_bitrate_mbps) * 0.85);
+        let mut new_bitrate = i32::max(self.limits.min_mbps, scaled.round_ties_even());
         if new_bitrate == self.current_bitrate_mbps
             && self.current_bitrate_mbps > self.limits.min_mbps
         {
             new_bitrate = self.current_bitrate_mbps - 1;
         }
-        events.extend(self.apply_bitrate(new_bitrate, reason));
+        events.extend(self.apply_bitrate(BitrateUpdate {
+            target_mbps: new_bitrate,
+            reason: notice.reason,
+        }));
         events
     }
 
-    fn handle_optimal_network(&mut self, rtt_ms: i32, now: i64) -> Vec<AbrEvent> {
+    fn handle_optimal_network(&mut self, sample: RttSample) -> Vec<AbrEvent> {
         let mut events = Vec::new();
         self.set_state(AbrNetworkState::Optimal, &mut events);
 
         // 1. Restore base FPS first if it was lowered.
         if self.target_fps < self.fps_limits.base_fps {
             let restored = i32::min(self.fps_limits.base_fps, self.target_fps + 15);
-            events.extend(self.set_target_fps(restored));
+            events.extend(self.set_target_fps(TargetFps(restored)));
             self.last_adjustment_reason = String::from("Restaurando FPS en red óptima");
-            self.last_adjustment_time_ms = now;
+            self.last_adjustment_time_ms = sample.at.0;
             return events;
         }
 
@@ -480,18 +505,23 @@ impl<C: Clock> AdaptiveBitrateController<C> {
             let step = if self.current_bitrate_mbps < 8 { 2 } else { 1 };
             let new_bitrate = i32::min(self.limits.max_mbps, self.current_bitrate_mbps + step);
             let reason = format!(
-                "Incremento aditivo (RTT {rtt_ms} ms < {} ms)",
-                self.thresholds.optimal_ms
+                "Incremento aditivo (RTT {} ms < {} ms)",
+                sample.rtt_ms, self.thresholds.optimal_ms
             );
             self.last_adjustment_reason.clone_from(&reason);
-            self.last_adjustment_time_ms = now;
-            events.extend(self.apply_bitrate(new_bitrate, &reason));
+            self.last_adjustment_time_ms = sample.at.0;
+            events.extend(self.apply_bitrate(BitrateUpdate {
+                target_mbps: new_bitrate,
+                reason: &reason,
+            }));
         }
         events
     }
 
-    fn set_target_fps(&mut self, fps: i32) -> Vec<AbrEvent> {
-        let clamped = fps.clamp(self.fps_limits.min_fps, self.fps_limits.base_fps);
+    fn set_target_fps(&mut self, target: TargetFps) -> Vec<AbrEvent> {
+        let clamped = target
+            .0
+            .clamp(self.fps_limits.min_fps, self.fps_limits.base_fps);
         if self.target_fps == clamped {
             return Vec::new();
         }
@@ -512,26 +542,57 @@ impl<C: Clock> AdaptiveBitrateController<C> {
         }
     }
 
-    fn apply_bitrate(&mut self, new_bitrate: i32, reason: &str) -> Vec<AbrEvent> {
-        let clamped = new_bitrate.clamp(self.limits.min_mbps, self.limits.max_mbps);
+    fn apply_bitrate(&mut self, update: BitrateUpdate<'_>) -> Vec<AbrEvent> {
+        let clamped = update
+            .target_mbps
+            .clamp(self.limits.min_mbps, self.limits.max_mbps);
         if self.current_bitrate_mbps == clamped {
             return Vec::new();
         }
         self.current_bitrate_mbps = clamped;
-        reason.clone_into(&mut self.last_adjustment_reason);
+        update.reason.clone_into(&mut self.last_adjustment_reason);
         vec![AbrEvent::BitrateChanged {
             mbps: clamped,
-            reason: reason.to_owned(),
+            reason: update.reason.to_owned(),
         }]
     }
 }
 
-/// `Math.Round` in .NET rounds half to even; mirror it for parity.
-fn round_ties_even(value: f64) -> i32 {
-    // Values here are small and positive, so the cast is exact after rounding.
-    #[allow(clippy::cast_possible_truncation)]
-    {
-        value.round_ties_even() as i32
+#[derive(Clone, Copy)]
+struct TimestampMs(i64);
+
+#[derive(Clone, Copy)]
+struct RttSample {
+    rtt_ms: i32,
+    at: TimestampMs,
+}
+
+#[derive(Clone, Copy)]
+struct AdjustmentNotice<'a> {
+    reason: &'a str,
+    at: TimestampMs,
+}
+
+#[derive(Clone, Copy)]
+struct BitrateUpdate<'a> {
+    target_mbps: i32,
+    reason: &'a str,
+}
+
+#[derive(Clone, Copy)]
+struct TargetFps(i32);
+
+#[derive(Clone, Copy)]
+struct ScaledBitrate(f64);
+
+impl ScaledBitrate {
+    /// `Math.Round` in .NET rounds half to even; mirror it for parity.
+    fn round_ties_even(self) -> i32 {
+        // Values here are small and positive, so the cast is exact after rounding.
+        #[allow(clippy::cast_possible_truncation)]
+        {
+            self.0.round_ties_even() as i32
+        }
     }
 }
 

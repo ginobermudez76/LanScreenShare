@@ -220,8 +220,14 @@ fn render_dual_pass(cursor: HCURSOR, width: usize, height: usize) -> Option<(Vec
 
     #[allow(unsafe_code)] // Win32 FFI
     let previous = unsafe { SelectObject(device_context, dib) };
-    let black = capture_pass(device_context, bits, cursor, width, height, false);
-    let white = capture_pass(device_context, bits, cursor, width, height, true);
+    let surface = DibCaptureSurface {
+        device_context,
+        bits,
+        cursor,
+        dimensions: (width, height),
+    };
+    let black = capture_pass(&surface, false);
+    let white = capture_pass(&surface, true);
     #[allow(unsafe_code)] // Win32 FFI
     unsafe {
         let _ = SelectObject(device_context, previous);
@@ -232,14 +238,15 @@ fn render_dual_pass(cursor: HCURSOR, width: usize, height: usize) -> Option<(Vec
     Some((black?, white?))
 }
 
-fn capture_pass(
+struct DibCaptureSurface {
     device_context: HDC,
     bits: *mut c_void,
     cursor: HCURSOR,
-    width: usize,
-    height: usize,
-    fill_white: bool,
-) -> Option<Vec<u8>> {
+    dimensions: (usize, usize),
+}
+
+fn capture_pass(surface: &DibCaptureSurface, fill_white: bool) -> Option<Vec<u8>> {
+    let (width, height) = surface.dimensions;
     let byte_count = width.checked_mul(height)?.checked_mul(4)?;
     let mut buffer = vec![if fill_white { 0xFF } else { 0x00 }; byte_count];
     if !fill_white {
@@ -253,19 +260,19 @@ fn capture_pass(
 
     #[allow(unsafe_code)] // Win32 FFI
     unsafe {
-        ptr::copy_nonoverlapping(buffer.as_ptr(), bits.cast::<u8>(), byte_count);
+        ptr::copy_nonoverlapping(buffer.as_ptr(), surface.bits.cast::<u8>(), byte_count);
         drop(DrawIconEx(
-            device_context,
+            surface.device_context,
             0,
             0,
-            cursor,
+            surface.cursor,
             cursor_width,
             cursor_height,
             0,
             None::<&HBRUSH>,
             DI_NORMAL,
         ));
-        ptr::copy_nonoverlapping(bits.cast::<u8>(), buffer.as_mut_ptr(), byte_count);
+        ptr::copy_nonoverlapping(surface.bits.cast::<u8>(), buffer.as_mut_ptr(), byte_count);
     }
     Some(buffer)
 }
