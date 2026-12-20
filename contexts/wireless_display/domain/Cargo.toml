@@ -1,0 +1,15 @@
+[package]
+name = "wireless_display_domain"
+description = "Wireless display domain: virtual display modes, invitations and signaling protocols."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+shared_kernel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
