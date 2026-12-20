@@ -28,6 +28,8 @@ pub const MAGIC: u32 = 0x4C53_5346;
 pub const HEADER_SIZE: usize = 9;
 /// Maximum chunk payload (256 KiB).
 pub const MAX_PAYLOAD_SIZE: usize = 256 * 1024;
+/// Maximum JSON control or unknown packet payload (64 KiB).
+pub const MAX_CONTROL_PAYLOAD_SIZE: usize = 64 * 1024;
 /// Default chunk size (64 KiB).
 pub const DEFAULT_CHUNK_SIZE: usize = 64 * 1024;
 /// Bytes before the raw data in a chunk payload: 16 GUID + 8 offset.
@@ -123,6 +125,13 @@ pub enum PacketError {
         /// Given size.
         actual: usize,
     },
+    /// A chunk payload exceeds [`MAX_PAYLOAD_SIZE`].
+    ChunkPayloadTooLarge {
+        /// Actual payload length (prefix + data).
+        length: usize,
+        /// Allowed maximum.
+        max: usize,
+    },
     /// The JSON payload is invalid.
     Json(serde_json::Error),
 }
@@ -142,6 +151,12 @@ impl std::fmt::Display for PacketError {
                 write!(
                     f,
                     "chunk payload too short: expected {expected} bytes, got {actual}"
+                )
+            }
+            Self::ChunkPayloadTooLarge { length, max } => {
+                write!(
+                    f,
+                    "chunk payload too large: {length} bytes exceeds {max} byte limit"
                 )
             }
             Self::Json(error) => write!(f, "invalid JSON payload: {error}"),
@@ -246,9 +261,27 @@ pub fn encode_chunk_packet(
     data: &[u8],
 ) -> Result<Vec<u8>, PacketError> {
     let guid = dotnet_guid::parse(transfer_id).ok_or(PacketError::InvalidTransferGuid)?;
-    let payload_length = u32::try_from(CHUNK_PREFIX_SIZE + data.len()).unwrap_or(u32::MAX);
+    let total_payload =
+        CHUNK_PREFIX_SIZE
+            .checked_add(data.len())
+            .ok_or(PacketError::ChunkPayloadTooLarge {
+                length: usize::MAX,
+                max: MAX_PAYLOAD_SIZE,
+            })?;
+    if total_payload > MAX_PAYLOAD_SIZE {
+        return Err(PacketError::ChunkPayloadTooLarge {
+            length: total_payload,
+            max: MAX_PAYLOAD_SIZE,
+        });
+    }
+    let Ok(payload_length) = u32::try_from(total_payload) else {
+        return Err(PacketError::ChunkPayloadTooLarge {
+            length: total_payload,
+            max: MAX_PAYLOAD_SIZE,
+        });
+    };
 
-    let mut packet = Vec::with_capacity(HEADER_SIZE + CHUNK_PREFIX_SIZE + data.len());
+    let mut packet = Vec::with_capacity(HEADER_SIZE + total_payload);
     packet.extend_from_slice(&encode_header(
         FileTransferPacketType::Chunk,
         payload_length,

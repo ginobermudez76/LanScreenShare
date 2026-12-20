@@ -15,6 +15,7 @@
 
 use device_trust_domain::channel_attachment::{self, ChannelAttachmentPayload};
 use device_trust_domain::token::{AttachmentStatus, ChannelAttachmentRequest};
+use shared_kernel::channel::ChannelType;
 use shared_kernel::ids::{DeviceFingerprint, SessionId};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
@@ -95,6 +96,7 @@ where
 /// rejection by the authority (the status byte is still sent first).
 pub async fn server_handshake<RW, A>(
     stream: &mut RW,
+    expected_channel: ChannelType,
     peer_fingerprint: &DeviceFingerprint,
     authority: &A,
 ) -> Result<SessionId, HandshakeError>
@@ -106,12 +108,16 @@ where
     stream.read_exact(&mut frame).await?;
     let payload = channel_attachment::try_deserialize(&frame)?;
 
-    let status = authority.try_attach_channel(&ChannelAttachmentRequest {
-        token_id: payload.token_id.clone(),
-        session_id: payload.session_id.clone(),
-        peer_fingerprint: peer_fingerprint.clone(),
-        channel: payload.channel,
-    });
+    let status = if payload.channel == expected_channel {
+        authority.try_attach_channel(&ChannelAttachmentRequest {
+            token_id: payload.token_id.clone(),
+            session_id: payload.session_id.clone(),
+            peer_fingerprint: peer_fingerprint.clone(),
+            channel: payload.channel,
+        })
+    } else {
+        AttachmentStatus::ChannelMismatch
+    };
 
     stream.write_all(&[status.to_wire()]).await?;
     stream.flush().await?;
@@ -166,6 +172,7 @@ mod tests {
         let server = tokio::spawn(async move {
             server_handshake(
                 &mut server_stream,
+                ChannelType::Audio,
                 &DeviceFingerprint::new(PEER),
                 &authority,
             )
@@ -189,6 +196,7 @@ mod tests {
         let server = tokio::spawn(async move {
             server_handshake(
                 &mut server_stream,
+                ChannelType::Audio,
                 &DeviceFingerprint::new(PEER),
                 &authority,
             )
@@ -215,6 +223,7 @@ mod tests {
         let server = tokio::spawn(async move {
             server_handshake(
                 &mut server_stream,
+                ChannelType::Audio,
                 &DeviceFingerprint::new(PEER),
                 &authority,
             )
@@ -231,6 +240,37 @@ mod tests {
         assert!(matches!(
             server.await.unwrap(),
             Err(HandshakeError::InvalidFrame(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn mismatched_endpoint_channel_is_rejected_without_calling_authority() {
+        struct UncalledAuthority;
+
+        impl ChannelAttachmentAuthority for UncalledAuthority {
+            fn try_attach_channel(&self, _request: &ChannelAttachmentRequest) -> AttachmentStatus {
+                panic!("authority must not be called when endpoint channel mismatches");
+            }
+        }
+
+        let (mut client_stream, mut server_stream) = duplex(256);
+        let server = tokio::spawn(async move {
+            server_handshake(
+                &mut server_stream,
+                ChannelType::Video,
+                &DeviceFingerprint::new(PEER),
+                &UncalledAuthority,
+            )
+            .await
+        });
+
+        let status = client_handshake(&mut client_stream, &payload())
+            .await
+            .unwrap();
+        assert_eq!(status, AttachmentStatus::ChannelMismatch);
+        assert!(matches!(
+            server.await.unwrap(),
+            Err(HandshakeError::Rejected(AttachmentStatus::ChannelMismatch))
         ));
     }
 }

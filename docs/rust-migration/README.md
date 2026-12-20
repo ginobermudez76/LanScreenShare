@@ -122,22 +122,15 @@ cuando cada capacidad tenga su fase.
 | `Media/WasapiAudioCaptureService.cs` + `WasapiAudioPlayerService.cs` | `audio_wasapi` (adapter) | Portado (Windows) | Captura loopback del mix y por árbol de proceso, reproducción con volumen/mute y buffer; conversión de formato en módulo puro probado en Linux. Compilado y clippy-checked para `x86_64-pc-windows-gnu`. |
 | `Media/DxgiScreenCaptureService.cs` + `DxgiOutputSelector.cs` (+ cursor/scaling) | `screen_sharing_dxgi` (adapter) | Portado (Windows) | Desktop Duplication con selección de output, cursor compuesto, escalado bilineal y manejo de escritorio seguro. Frames BGRA crudos (la codificación va aparte). 38 pruebas puras en Linux; `check`/`clippy` cruzados para Windows. |
 
-## Pendiente (no portado todavía)
+## Pendiente (fases siguientes de la issue #50)
 
-- Captura/audio nativos: DXGI, GDI, Media Foundation, WASAPI, PipeWire,
-  ScreenCaptureKit, entrada remota, VDD/CCD y SecureHost (adaptadores por
-  plataforma).
-- `CrossPlatformScreenCaptureService`: **no se porta como captura real**;
-  genera frames sintéticos. En Rust una plataforma sin backend debe reportar
-  la capacidad como no disponible.
-- Almacenes de identidad (`WindowsDpapiIdentityKeyStorage`,
-  `CrossPlatformIdentityKeyStorage`) y claves privadas.
-- `VirtualDisplayProjectionHost`/`ProjectionReceiver` (transporte de la
-  pantalla inalámbrica).
-- Orquestación de canales restante: registro de clientes, broadcast con locks
-  de envío, reconexión; canales de vídeo, control, archivos y signaling 5005.
-- Adaptadores de plataforma restantes (captura, audio nativo, entrada,
-  VDD/CCD, SecureHost, watchdog) y UI Flutter con `flutter_rust_bridge`.
+- **Configuración y telemetría (`Core`):** `AppSettings.cs` (persistencia y migración de ajustes/presets) y `StreamTelemetryPacket.cs`.
+- **Almacenes nativos de identidad y migración:** `WindowsDpapiIdentityKeyStorage`, Keychain (macOS), keyring (Linux) e importación del formato legacy `.pfx.aes` (AES-GCM) de `CrossPlatformIdentityKeyStorage`.
+- **Orquestación completa de servidores/clientes y sesiones de transferencia:** `FileTransferPeerSession` (escritura a disco, sanitización de rutas y ciclo de oferta/aceptación), registro multi-cliente/reconexión en `TcpStreamServer`/`Client`, `TcpControlServer`/`Client`, `TcpAudioClient`, `TcpFileTransferServer`/`Client` y `DisplaySignalingServer`/`Client`, además de `VirtualDisplayProjectionHost`/`VirtualDisplayProjectionReceiver`.
+- **Codecs y captura/audio restantes en Windows (`Media`):** `MediaFoundationH264EncoderService`, `MediaFoundationH264DecoderService`, `HardwareMftEncoderDiscovery` y codec JPEG; `WindowsScreenCaptureService` (GDI), `WindowCaptureService`, `CaptureSourceDiscoveryService` y `WasapiMicrophoneCaptureService`.
+- **Pantalla virtual y escritorio seguro en Windows:** backends `ParsecVddBackend` / `VirtualDriversVddBackend`, `VddSettingsXmlHelper`, `VirtualDisplayDriverInstallerService`, `WindowsDisplayTopologyManager` (CCD), `ProcessWatchdogLauncher` + ejecutable `windows-display-watchdog`, y `SecureAgent` + ejecutable `windows-secure-host` (UAC/Winlogon).
+- **Linux Wayland y macOS:** PipeWire + XDG Desktop Portal en Linux (captura, audio e input permitido); ScreenCaptureKit, CoreAudio y CGEvent en macOS. `CrossPlatformScreenCaptureService` **no se porta como captura real** (generaba frames sintéticos; toda capacidad sin backend real debe anunciarse como no disponible).
+- **UI, interoperabilidad cruzada y empaquetado:** `apps/desktop-flutter` con `flutter_rust_bridge`/FFI, pruebas de interoperabilidad en vivo `.NET ↔ Rust` por canal, benchmarks frente a la línea base y `packaging/{windows,linux,macos}`.
 
 ## Verificación
 

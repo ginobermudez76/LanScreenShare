@@ -39,6 +39,26 @@ pub enum RemoteControlState {
     Revoked,
 }
 
+/// Creation and expiration timestamps of a session (Unix epoch ms).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SessionLifetime {
+    /// Creation time in Unix epoch milliseconds.
+    pub created_at_ms: i64,
+    /// Expiration time in Unix epoch milliseconds.
+    pub expires_at_ms: i64,
+}
+
+impl SessionLifetime {
+    /// Builds a lifetime window `[created_at_ms, expires_at_ms]`.
+    #[must_use]
+    pub const fn new(created_at_ms: i64, expires_at_ms: i64) -> Self {
+        Self {
+            created_at_ms,
+            expires_at_ms,
+        }
+    }
+}
+
 /// A session between the local host and one remote peer.
 ///
 /// Mutations are explicit methods so invariants (a revoked control lease,
@@ -70,15 +90,14 @@ impl ActiveSession {
         session_id: SessionId,
         peer_fingerprint: DeviceFingerprint,
         peer_name: DeviceName,
-        expires_at_ms: i64,
-        now_ms: i64,
+        lifetime: SessionLifetime,
     ) -> Self {
         Self {
             session_id,
             peer_fingerprint,
             peer_name,
-            created_at_ms: now_ms,
-            expires_at_ms,
+            created_at_ms: lifetime.created_at_ms,
+            expires_at_ms: lifetime.expires_at_ms,
             state: SessionState::Authenticated,
             video_authorized: false,
             audio_authorized: false,
@@ -220,8 +239,7 @@ mod tests {
             SessionId::new("s-1"),
             DeviceFingerprint::new("SHA256:AA"),
             DeviceName::new("Laptop"),
-            2_000,
-            1_000,
+            SessionLifetime::new(1_000, 2_000),
         )
     }
 

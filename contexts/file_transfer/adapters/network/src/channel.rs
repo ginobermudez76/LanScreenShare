@@ -6,8 +6,9 @@
 
 use file_transfer_domain::packet::{
     FileTransferAcceptDto, FileTransferCancelDto, FileTransferCompleteDto, FileTransferOfferDto,
-    FileTransferPacketType, FileTransferRejectDto, HEADER_SIZE, PacketError, encode_chunk_packet,
-    encode_json_packet, parse_chunk_payload, parse_header, parse_json_payload,
+    FileTransferPacketType, FileTransferRejectDto, HEADER_SIZE, MAX_CONTROL_PAYLOAD_SIZE,
+    MAX_PAYLOAD_SIZE, PacketError, encode_chunk_packet, encode_json_packet, parse_chunk_payload,
+    parse_header, parse_json_payload,
 };
 use serde::Serialize;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -118,6 +119,13 @@ where
         let Ok(length) = usize::try_from(header.payload_length) else {
             return Err(ChannelError::InvalidPayloadLength(header.payload_length));
         };
+        let max_allowed = match header.packet_type {
+            FileTransferPacketType::Chunk => MAX_PAYLOAD_SIZE,
+            _ => MAX_CONTROL_PAYLOAD_SIZE,
+        };
+        if length > max_allowed {
+            return Err(ChannelError::InvalidPayloadLength(header.payload_length));
+        }
         let mut payload = vec![0_u8; length];
         self.stream.read_exact(&mut payload).await?;
 
@@ -192,16 +200,8 @@ where
         transfer_id: &str,
         reason: &str,
     ) -> Result<(), ChannelError> {
-        self.send_reason_packet(
-            FileTransferPacketType::Reject,
-            transfer_id,
-            reason,
-            |id, r| FileTransferRejectDto {
-                transfer_id: id,
-                reason: r,
-            },
-        )
-        .await
+        self.send_termination(FileTransferPacketType::Reject, transfer_id, reason)
+            .await
     }
 
     /// Sends a completion notice.
@@ -229,27 +229,31 @@ where
         transfer_id: &str,
         reason: &str,
     ) -> Result<(), ChannelError> {
-        self.send_reason_packet(
-            FileTransferPacketType::Cancel,
-            transfer_id,
-            reason,
-            |id, r| FileTransferCancelDto {
-                transfer_id: id,
-                reason: r,
-            },
-        )
-        .await
+        self.send_termination(FileTransferPacketType::Cancel, transfer_id, reason)
+            .await
     }
 
-    async fn send_reason_packet<T: serde::Serialize + Sync>(
+    async fn send_termination(
         &mut self,
         packet_type: FileTransferPacketType,
         transfer_id: &str,
         reason: &str,
-        build_dto: impl FnOnce(String, String) -> T,
     ) -> Result<(), ChannelError> {
-        let dto = build_dto(transfer_id.to_owned(), reason.to_owned());
-        self.send_json(packet_type, &dto).await
+        #[derive(Serialize)]
+        #[serde(rename_all = "PascalCase")]
+        struct ReasonPayload<'a> {
+            transfer_id: &'a str,
+            reason: &'a str,
+        }
+
+        self.send_json(
+            packet_type,
+            &ReasonPayload {
+                transfer_id,
+                reason,
+            },
+        )
+        .await
     }
 
     /// Sends one file chunk.

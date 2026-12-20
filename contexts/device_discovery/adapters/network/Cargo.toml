@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 device_discovery_domain.workspace = true
+shared_kernel.workspace = true
 tokio = { workspace = true, features = ["net"] }
 
 [dev-dependencies]

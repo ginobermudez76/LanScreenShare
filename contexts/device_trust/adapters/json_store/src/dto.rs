@@ -11,7 +11,7 @@ use crate::dotnet_timestamp::DotNetTimestamp;
 
 /// Permissions as serialized by `System.Text.Json`.
 #[allow(clippy::struct_excessive_bools)] // mirrors the wire permission flags
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct DevicePermissionsDto {
     /// `DeviceAccessMode` as a number (`0` = `Auto`, `1` = `AskEveryTime`).
@@ -24,6 +24,12 @@ pub struct DevicePermissionsDto {
     pub allow_clipboard_sync: bool,
     /// Allow file transfer.
     pub allow_file_transfer: bool,
+}
+
+impl Default for DevicePermissionsDto {
+    fn default() -> Self {
+        Self::from(DevicePermissions::default())
+    }
 }
 
 impl From<DevicePermissions> for DevicePermissionsDto {
@@ -158,5 +164,16 @@ mod tests {
             PairedDevice::from(PairedDeviceDto::from(device.clone())),
             device
         );
+    }
+
+    #[test]
+    fn omitted_permission_flags_default_to_true_while_preserving_explicit_false() {
+        let partial: DevicePermissionsDto =
+            serde_json::from_str(r#"{"AccessMode":1,"AllowClipboardSync":false}"#).unwrap();
+        assert_eq!(partial.access_mode, 1);
+        assert!(partial.allow_remote_control);
+        assert!(partial.allow_source_switch);
+        assert!(!partial.allow_clipboard_sync);
+        assert!(partial.allow_file_transfer);
     }
 }

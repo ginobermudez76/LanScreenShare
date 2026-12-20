@@ -68,16 +68,25 @@ impl std::error::Error for FrameError {}
 ///
 /// # Errors
 ///
-/// Returns [`FrameError::PayloadTooLarge`] when the payload exceeds
-/// `max_bytes`.
+/// Returns [`FrameError::EmptyPayload`] when `payload` is empty, or
+/// [`FrameError::PayloadTooLarge`] when `payload` exceeds `max_bytes` or
+/// `u32::MAX`.
 pub fn encode(payload: &[u8], max_bytes: usize) -> Result<Vec<u8>, FrameError> {
+    if payload.is_empty() {
+        return Err(FrameError::EmptyPayload);
+    }
     if payload.len() > max_bytes {
         return Err(FrameError::PayloadTooLarge {
             length: payload.len(),
             max: max_bytes,
         });
     }
-    let length = u32::try_from(payload.len()).unwrap_or(u32::MAX);
+    let Ok(length) = u32::try_from(payload.len()) else {
+        return Err(FrameError::PayloadTooLarge {
+            length: payload.len(),
+            max: max_bytes,
+        });
+    };
     let mut frame = Vec::with_capacity(LENGTH_PREFIX_SIZE + payload.len());
     frame.extend_from_slice(&length.to_be_bytes());
     frame.extend_from_slice(payload);
@@ -152,6 +161,11 @@ mod tests {
                 max: MAX
             })
         );
+    }
+
+    #[test]
+    fn empty_payload_is_rejected_on_encode() {
+        assert_eq!(encode(b"", MAX), Err(FrameError::EmptyPayload));
     }
 
     #[test]

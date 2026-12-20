@@ -16,7 +16,11 @@ use crate::ports::{PairedDeviceStore, StoreError};
 /// Thread-safe in-memory implementation of [`PairedDeviceStore`].
 #[derive(Debug, Default)]
 pub struct MemoryPairedDeviceStore {
-    devices: Mutex<HashMap<DeviceFingerprint, PairedDevice>>,
+    devices: Mutex<HashMap<String, PairedDevice>>,
+}
+
+fn normalized_key(fingerprint: &DeviceFingerprint) -> String {
+    fingerprint.as_str().trim().to_ascii_uppercase()
 }
 
 impl MemoryPairedDeviceStore {
@@ -28,16 +32,17 @@ impl MemoryPairedDeviceStore {
 
     /// Inserts a device (test convenience).
     pub fn insert(&self, device: PairedDevice) {
-        self.lock()
-            .insert(device.public_key_fingerprint.clone(), device);
+        let key = normalized_key(&device.public_key_fingerprint);
+        self.lock().insert(key, device);
     }
 
-    fn lock(&self) -> MutexGuard<'_, HashMap<DeviceFingerprint, PairedDevice>> {
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, PairedDevice>> {
         self.devices.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn update(&self, fingerprint: &DeviceFingerprint, transform: impl FnOnce(&mut PairedDevice)) {
-        if let Some(device) = self.lock().get_mut(fingerprint) {
+        let key = normalized_key(fingerprint);
+        if let Some(device) = self.lock().get_mut(&key) {
             transform(device);
         }
     }
@@ -45,13 +50,13 @@ impl MemoryPairedDeviceStore {
 
 impl PairedDeviceStore for MemoryPairedDeviceStore {
     fn is_device_paired(&self, fingerprint: &DeviceFingerprint) -> Result<bool, StoreError> {
-        Ok(self.lock().contains_key(fingerprint))
+        Ok(self.lock().contains_key(&normalized_key(fingerprint)))
     }
 
     fn is_device_revoked(&self, fingerprint: &DeviceFingerprint) -> Result<bool, StoreError> {
         Ok(self
             .lock()
-            .get(fingerprint)
+            .get(&normalized_key(fingerprint))
             .is_some_and(|device| device.is_revoked))
     }
 
@@ -59,21 +64,21 @@ impl PairedDeviceStore for MemoryPairedDeviceStore {
         &self,
         fingerprint: &DeviceFingerprint,
     ) -> Result<Option<PairedDevice>, StoreError> {
-        Ok(self.lock().get(fingerprint).cloned())
+        Ok(self.lock().get(&normalized_key(fingerprint)).cloned())
     }
 
     fn get_all_paired_devices(&self) -> Result<Vec<PairedDevice>, StoreError> {
         let mut devices: Vec<PairedDevice> = self.lock().values().cloned().collect();
         devices.sort_by(|left, right| {
-            left.public_key_fingerprint
-                .cmp(&right.public_key_fingerprint)
+            normalized_key(&left.public_key_fingerprint)
+                .cmp(&normalized_key(&right.public_key_fingerprint))
         });
         Ok(devices)
     }
 
     fn add_paired_device(&self, device: &PairedDevice) -> Result<(), StoreError> {
-        self.lock()
-            .insert(device.public_key_fingerprint.clone(), device.clone());
+        let key = normalized_key(&device.public_key_fingerprint);
+        self.lock().insert(key, device.clone());
         Ok(())
     }
 
@@ -115,7 +120,7 @@ impl PairedDeviceStore for MemoryPairedDeviceStore {
     }
 
     fn remove_device(&self, fingerprint: &DeviceFingerprint) -> Result<(), StoreError> {
-        self.lock().remove(fingerprint);
+        self.lock().remove(&normalized_key(fingerprint));
         Ok(())
     }
 

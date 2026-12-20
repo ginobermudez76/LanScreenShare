@@ -92,6 +92,13 @@ struct PairingRateLimit {
     window_start_ms: i64,
 }
 
+struct NewSessionSpec {
+    peer_fingerprint: DeviceFingerprint,
+    peer_name: DeviceName,
+    ttl: Option<Duration>,
+    permissions: Option<DevicePermissions>,
+}
+
 /// Everything guarded by the authority's lock.
 #[derive(Default)]
 struct Inner {
@@ -150,19 +157,16 @@ where
             return Err(SessionCreateError::EmptyPeerFingerprint);
         }
 
-        let now = self.clock.now_ms();
-        let session_id = self.token_source.next_session_id();
-        let mut session = ActiveSession::new(
-            session_id.clone(),
-            peer_fingerprint,
-            peer_name,
-            now.saturating_add(ttl_ms(ttl, DEFAULT_SESSION_TTL_MS)),
-            now,
-        );
-        session.activate();
-
-        self.lock().sessions.insert(session_id, session.clone());
-        Ok(session)
+        let mut inner = self.lock();
+        Ok(self.insert_active_session_locked(
+            &mut inner,
+            NewSessionSpec {
+                peer_fingerprint,
+                peer_name,
+                ttl,
+                permissions: None,
+            },
+        ))
     }
 
     /// Creates a session only if the peer is paired and not revoked, and
@@ -182,13 +186,15 @@ where
             return Err(SessionCreateError::EmptyPeerFingerprint);
         }
 
+        // Hold the authority lock across the store check and publication so a
+        // concurrent `TrustedDeviceManager::revoke_device` cannot finish
+        // revoking and terminating sessions before this session becomes visible.
+        let mut inner = self.lock();
         let paired_device = self
             .device_store
             .get_paired_device(&peer_fingerprint)
-            .map_err(SessionCreateError::Store)?;
-        let Some(paired_device) = paired_device else {
-            return Err(SessionCreateError::DeviceNotPaired);
-        };
+            .map_err(SessionCreateError::Store)?
+            .ok_or(SessionCreateError::DeviceNotPaired)?;
         if paired_device.is_revoked {
             return Err(SessionCreateError::DeviceRevoked);
         }
@@ -199,13 +205,40 @@ where
             peer_name
         };
 
-        let mut session = self.create_session(peer_fingerprint, effective_name, ttl)?;
-        session.apply_permissions(paired_device.effective_permissions());
+        Ok(self.insert_active_session_locked(
+            &mut inner,
+            NewSessionSpec {
+                peer_fingerprint,
+                peer_name: effective_name,
+                ttl,
+                permissions: Some(paired_device.effective_permissions()),
+            },
+        ))
+    }
 
-        self.lock()
-            .sessions
-            .insert(session.session_id().clone(), session.clone());
-        Ok(session)
+    fn insert_active_session_locked(
+        &self,
+        inner: &mut Inner,
+        spec: NewSessionSpec,
+    ) -> ActiveSession {
+        let now = self.clock.now_ms();
+        let session_id = self.token_source.next_session_id();
+        let lifetime = device_trust_domain::session::SessionLifetime::new(
+            now,
+            now.saturating_add(ttl_ms(spec.ttl, DEFAULT_SESSION_TTL_MS)),
+        );
+        let mut session = ActiveSession::new(
+            session_id.clone(),
+            spec.peer_fingerprint,
+            spec.peer_name,
+            lifetime,
+        );
+        session.activate();
+        if let Some(perms) = spec.permissions {
+            session.apply_permissions(perms);
+        }
+        inner.sessions.insert(session_id, session.clone());
+        session
     }
 
     /// Looks a session up, terminating it first if it expired.
@@ -321,40 +354,75 @@ where
         request: &ChannelAttachmentRequest,
         now: i64,
     ) -> (AttachmentStatus, Vec<AuthorityEvent>) {
-        let Some(session) = inner.sessions.get(&request.session_id) else {
-            return (AttachmentStatus::SessionNotFound, Vec::new());
-        };
-        if session.is_expired(now) {
-            let events = Self::terminate_locked(inner, &request.session_id);
+        if let Err(events) =
+            Self::ensure_active_session_for_attachment(inner, &request.session_id, now)
+        {
             return (AttachmentStatus::SessionNotFound, events);
         }
-        if session.state() != SessionState::Active {
-            return (AttachmentStatus::SessionNotFound, Vec::new());
-        }
+        (
+            Self::consume_attachment_token(inner, request, now),
+            Vec::new(),
+        )
+    }
 
-        let Some(token) = inner.attachment_tokens.get(&request.token_id).cloned() else {
-            return (AttachmentStatus::TokenNotFound, Vec::new());
+    fn ensure_active_session_for_attachment(
+        inner: &mut Inner,
+        session_id: &SessionId,
+        now: i64,
+    ) -> Result<(), Vec<AuthorityEvent>> {
+        let Some(session) = inner.sessions.get(session_id) else {
+            return Err(Vec::new());
         };
-        if token.session_id != request.session_id
-            || token.peer_fingerprint != request.peer_fingerprint
-        {
-            return (AttachmentStatus::TokenBindingMismatch, Vec::new());
+        if session.is_expired(now) {
+            return Err(Self::terminate_locked(inner, session_id));
         }
-        if token.allowed_channel != request.channel {
-            // Preserve the token: a mismatched channel must not let a peer invalidate it.
-            return (AttachmentStatus::ChannelMismatch, Vec::new());
+        if session.state() != SessionState::Active {
+            return Err(Vec::new());
         }
-        if now > token.expires_at_ms {
-            inner.attachment_tokens.remove(&request.token_id);
-            return (AttachmentStatus::TokenExpired, Vec::new());
+        Ok(())
+    }
+
+    fn consume_attachment_token(
+        inner: &mut Inner,
+        request: &ChannelAttachmentRequest,
+        now: i64,
+    ) -> AttachmentStatus {
+        let Some(token) = inner.attachment_tokens.get(&request.token_id).cloned() else {
+            return AttachmentStatus::TokenNotFound;
+        };
+        if let Some(status) = Self::validate_attachment_token(&token, request, now) {
+            if status == AttachmentStatus::TokenExpired {
+                inner.attachment_tokens.remove(&request.token_id);
+            }
+            return status;
         }
         if inner.attachment_tokens.remove(&request.token_id).is_none() {
-            return (AttachmentStatus::TokenAlreadyConsumed, Vec::new());
+            return AttachmentStatus::TokenAlreadyConsumed;
         }
         if let Some(session) = inner.sessions.get_mut(&request.session_id) {
             session.attach_channel(request.channel);
         }
-        (AttachmentStatus::Success, Vec::new())
+        AttachmentStatus::Success
+    }
+
+    fn validate_attachment_token(
+        token: &ChannelAttachmentToken,
+        request: &ChannelAttachmentRequest,
+        now: i64,
+    ) -> Option<AttachmentStatus> {
+        if token.session_id != request.session_id
+            || token.peer_fingerprint != request.peer_fingerprint
+        {
+            return Some(AttachmentStatus::TokenBindingMismatch);
+        }
+        if token.allowed_channel != request.channel {
+            // Preserve the token: a mismatched channel must not let a peer invalidate it.
+            return Some(AttachmentStatus::ChannelMismatch);
+        }
+        if now > token.expires_at_ms {
+            return Some(AttachmentStatus::TokenExpired);
+        }
+        None
     }
 
     /// Requests the remote-control lease for a session.
@@ -385,16 +453,13 @@ where
                     (RemoteControlState::DeniedConflict, events)
                 } else {
                     inner.active_controller_session_id = None;
-                    (
-                        Self::request_control_locked(&mut inner, session_id, now),
-                        events,
-                    )
+                    let state =
+                        Self::request_control_locked(&mut inner, session_id, now, &mut events);
+                    (state, events)
                 }
             } else {
-                (
-                    Self::request_control_locked(&mut inner, session_id, now),
-                    events,
-                )
+                let state = Self::request_control_locked(&mut inner, session_id, now, &mut events);
+                (state, events)
             }
         };
         self.dispatch(events);
@@ -405,13 +470,14 @@ where
         inner: &mut Inner,
         session_id: &SessionId,
         now: i64,
+        events: &mut Vec<AuthorityEvent>,
     ) -> RemoteControlState {
         if inner
             .sessions
             .get(session_id)
             .is_some_and(|session| session.is_expired(now))
         {
-            // Mirror GetSession: an expired session is invisible.
+            events.extend(Self::terminate_locked(inner, session_id));
             return RemoteControlState::Disabled;
         }
 

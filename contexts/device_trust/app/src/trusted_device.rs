@@ -369,8 +369,7 @@ mod tests {
             SessionId::new("s-1"),
             DeviceFingerprint::new("SHA256:02"),
             DeviceName::new("Laptop"),
-            999_999,
-            1,
+            device_trust_domain::session::SessionLifetime::new(1, 999_999),
         );
         let items = build_view_items(&devices, &[session], None);
         assert_eq!(items[0].device.public_key_fingerprint.as_str(), "SHA256:02");
@@ -384,8 +383,7 @@ mod tests {
             SessionId::new("s-1"),
             DeviceFingerprint::new("SHA256:01"),
             DeviceName::new("Laptop"),
-            999_999,
-            1,
+            device_trust_domain::session::SessionLifetime::new(1, 999_999),
         );
         session.grant_control();
         assert_eq!(session.control_state(), RemoteControlState::Granted);

@@ -50,17 +50,26 @@ impl FileIdentityKeyStorage {
     }
 
     fn load(&self) -> Result<Option<IdentityMaterial>, StoreError> {
-        if !self.certificate_path.exists() || !self.key_path.exists() {
+        let cert_exists = self.certificate_path.exists();
+        let key_exists = self.key_path.exists();
+        if !cert_exists && !key_exists {
             return Ok(None);
+        }
+        if !cert_exists || !key_exists {
+            return Err(StoreError::new(
+                "incomplete identity on disk: missing certificate or private key file",
+            ));
         }
         let certificate_der =
             std::fs::read(&self.certificate_path).map_err(|error| io_error(&error))?;
         let private_key_pkcs8_der =
             std::fs::read(&self.key_path).map_err(|error| io_error(&error))?;
-        Ok(Some(IdentityMaterial {
+        let material = IdentityMaterial {
             certificate_der,
             private_key_pkcs8_der,
-        }))
+        };
+        validate_identity_material(&material)?;
+        Ok(Some(material))
     }
 
     fn generate_identity() -> Result<IdentityMaterial, StoreError> {
@@ -96,12 +105,33 @@ impl FileIdentityKeyStorage {
     }
 
     fn save(&self, material: &IdentityMaterial) -> Result<(), StoreError> {
+        validate_identity_material(material)?;
         if let Some(directory) = self.certificate_path.parent() {
             std::fs::create_dir_all(directory).map_err(|error| io_error(&error))?;
             restrict_directory(directory)?;
         }
-        write_private_file(&self.key_path, &material.private_key_pkcs8_der)?;
-        write_private_file(&self.certificate_path, &material.certificate_der)?;
+
+        let staged_key = staged_path(&self.key_path);
+        let staged_cert = staged_path(&self.certificate_path);
+
+        let stage_result = write_private_file(&staged_key, &material.private_key_pkcs8_der)
+            .and_then(|()| write_private_file(&staged_cert, &material.certificate_der));
+        if let Err(error) = stage_result {
+            let _ = std::fs::remove_file(&staged_key);
+            let _ = std::fs::remove_file(&staged_cert);
+            return Err(error);
+        }
+
+        if let Err(error) = std::fs::rename(&staged_key, &self.key_path) {
+            let _ = std::fs::remove_file(&staged_key);
+            let _ = std::fs::remove_file(&staged_cert);
+            return Err(io_error(&error));
+        }
+        if let Err(error) = std::fs::rename(&staged_cert, &self.certificate_path) {
+            let _ = std::fs::remove_file(&staged_cert);
+            let _ = std::fs::remove_file(&self.key_path);
+            return Err(io_error(&error));
+        }
         Ok(())
     }
 }
@@ -144,8 +174,32 @@ fn machine_name() -> String {
         .replace(' ', "-")
 }
 
+fn staged_path(destination: &Path) -> PathBuf {
+    let mut os = destination.as_os_str().to_os_string();
+    os.push(format!(".{}.tmp", std::process::id()));
+    PathBuf::from(os)
+}
+
+fn validate_identity_material(material: &IdentityMaterial) -> Result<(), StoreError> {
+    let key_pair = KeyPair::try_from(material.private_key_pkcs8_der.as_slice())
+        .map_err(|error| StoreError::new(format!("invalid identity private key DER: {error}")))?;
+    let (trailing, certificate) = x509_parser::parse_x509_certificate(&material.certificate_der)
+        .map_err(|error| StoreError::new(format!("invalid identity certificate DER: {error}")))?;
+    if !trailing.is_empty() {
+        return Err(StoreError::new(
+            "invalid identity certificate DER: unexpected trailing bytes",
+        ));
+    }
+    if certificate.public_key().raw != key_pair.public_key_der() {
+        return Err(StoreError::new(
+            "identity certificate public key does not match private key",
+        ));
+    }
+    Ok(())
+}
+
 fn write_private_file(path: &Path, contents: &[u8]) -> Result<(), StoreError> {
-    // Create with restrictive permissions from the start on Unix.
+    // Create with restrictive permissions from the start on Unix and flush to OS.
     #[cfg(unix)]
     {
         use std::io::Write;
@@ -159,10 +213,20 @@ fn write_private_file(path: &Path, contents: &[u8]) -> Result<(), StoreError> {
             .open(path)
             .map_err(|error| io_error(&error))?;
         file.write_all(contents).map_err(|error| io_error(&error))?;
+        file.sync_all().map_err(|error| io_error(&error))?;
     }
     #[cfg(not(unix))]
     {
-        std::fs::write(path, contents).map_err(|error| io_error(&error))?;
+        use std::io::Write;
+
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(path)
+            .map_err(|error| io_error(&error))?;
+        file.write_all(contents).map_err(|error| io_error(&error))?;
+        file.sync_all().map_err(|error| io_error(&error))?;
     }
     Ok(())
 }
@@ -272,5 +336,19 @@ mod tests {
 
         std::fs::remove_file(store.certificate_path()).unwrap();
         assert_eq!(store.get_or_create_identity().unwrap(), material);
+    }
+
+    #[test]
+    fn truncated_or_partial_identity_on_disk_is_rejected_without_caching() {
+        let temp = TempDirectory::new();
+        let store = FileIdentityKeyStorage::new(&temp.0);
+        let valid = store.get_or_create_identity().unwrap();
+
+        // Simulate a partial certificate file left behind on disk.
+        std::fs::write(store.certificate_path(), &valid.certificate_der[..12]).unwrap();
+
+        let reopened = FileIdentityKeyStorage::new(&temp.0);
+        assert!(reopened.get_or_create_identity().is_err());
+        assert!(reopened.get_or_create_identity().is_err());
     }
 }

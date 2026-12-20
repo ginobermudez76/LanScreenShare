@@ -24,7 +24,10 @@ impl Default for DotNetTimestamp {
 
 impl Serialize for DotNetTimestamp {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&format_rfc3339_utc(self.0))
+        let formatted = try_format_rfc3339_utc(self.0).ok_or_else(|| {
+            serde::ser::Error::custom(format!("out-of-range .NET DateTime epoch ms: {}", self.0))
+        })?;
+        serializer.serialize_str(&formatted)
     }
 }
 
@@ -50,15 +53,14 @@ impl<'de> Deserialize<'de> for DotNetTimestamp {
     }
 }
 
-/// Formats epoch milliseconds as `YYYY-MM-DDTHH:MM:SS.mmmZ`.
+/// Formats epoch milliseconds as `YYYY-MM-DDTHH:MM:SS.mmmZ`, returning `None`
+/// if `ms` falls outside the representable calendar range.
 #[must_use]
-pub fn format_rfc3339_utc(ms: i64) -> String {
+pub fn try_format_rfc3339_utc(ms: i64) -> Option<String> {
     let seconds = ms.div_euclid(1_000);
     let millis = ms.rem_euclid(1_000);
-    let Ok(datetime) = time::OffsetDateTime::from_unix_timestamp(seconds) else {
-        return format!("{ms}");
-    };
-    format!(
+    let datetime = time::OffsetDateTime::from_unix_timestamp(seconds).ok()?;
+    Some(format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{millis:03}Z",
         datetime.year(),
         u8::from(datetime.month()),
@@ -66,7 +68,7 @@ pub fn format_rfc3339_utc(ms: i64) -> String {
         datetime.hour(),
         datetime.minute(),
         datetime.second()
-    )
+    ))
 }
 
 /// Parses `.NET` ISO-8601 into epoch milliseconds.
@@ -169,12 +171,12 @@ mod tests {
     #[test]
     fn formats_utc_with_milliseconds() {
         assert_eq!(
-            format_rfc3339_utc(1_795_101_478_123),
-            "2026-11-19T15:17:58.123Z"
+            try_format_rfc3339_utc(1_795_101_478_123).as_deref(),
+            Some("2026-11-19T15:17:58.123Z")
         );
         assert_eq!(
-            format_rfc3339_utc(DOTNET_DEFAULT_MS),
-            "0001-01-01T00:00:00.000Z"
+            try_format_rfc3339_utc(DOTNET_DEFAULT_MS).as_deref(),
+            Some("0001-01-01T00:00:00.000Z")
         );
     }
 
@@ -195,5 +197,6 @@ mod tests {
         assert_eq!(parse_dotnet_datetime("2026-11-19"), None);
         assert_eq!(parse_dotnet_datetime("2026-13-01T00:00:00"), None);
         assert_eq!(parse_dotnet_datetime("2026-11-19T25:00:00"), None);
+        assert!(serde_json::to_string(&DotNetTimestamp(i64::MAX)).is_err());
     }
 }
