@@ -1,0 +1,13 @@
+[package]
+name = "screen_sharing_app"
+description = "Screen sharing application: platform service ports (capture, encode, decode)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+screen_sharing_domain.workspace = true
+
+[lints]
+workspace = true

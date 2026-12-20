@@ -1,0 +1,16 @@
+[package]
+name = "screen_sharing_x11"
+description = "Linux X11 screen capture adapter (x11rb)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+screen_sharing_app.workspace = true
+screen_sharing_domain.workspace = true
+shared_kernel.workspace = true
+x11rb = { version = "0.13", default-features = false, features = ["randr"] }
+
+[lints]
+workspace = true

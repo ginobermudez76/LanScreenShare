@@ -1,0 +1,31 @@
+[package]
+name = "remote_control_win32"
+description = "Windows input simulator adapter (SendInput)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+remote_control_app.workspace = true
+remote_control_domain.workspace = true
+screen_sharing_domain.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# The Win32 FFI calls need unsafe; every block is explicitly allowed and
+# documented, unlike the rest of the workspace where it is forbidden.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "warn"
