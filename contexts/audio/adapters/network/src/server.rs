@@ -128,8 +128,8 @@ impl AudioChannelServer {
             self.next_client_id.fetch_add(1, Ordering::SeqCst)
         );
 
-        let (reader, mut writer) = tokio::io::split(stream);
-        let (sender, mut receiver) = mpsc::channel::<Vec<u8>>(CLIENT_SEND_BUFFER);
+        let (reader, writer) = tokio::io::split(stream);
+        let (sender, receiver) = mpsc::channel::<Vec<u8>>(CLIENT_SEND_BUFFER);
 
         self.lock_clients().insert(
             client_id.clone(),

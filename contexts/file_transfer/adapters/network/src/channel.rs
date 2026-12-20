@@ -241,7 +241,7 @@ where
         .await
     }
 
-    async fn send_reason_packet<T: serde::Serialize>(
+    async fn send_reason_packet<T: serde::Serialize + Sync>(
         &mut self,
         packet_type: FileTransferPacketType,
         transfer_id: &str,

@@ -317,10 +317,10 @@ where
     }
 
     fn try_attach_channel_locked(
-        inner: &mut AuthorityState,
+        inner: &mut Inner,
         request: &ChannelAttachmentRequest,
         now: i64,
-    ) -> (AttachmentStatus, Vec<SessionEvent>) {
+    ) -> (AttachmentStatus, Vec<AuthorityEvent>) {
         let Some(session) = inner.sessions.get(&request.session_id) else {
             return (AttachmentStatus::SessionNotFound, Vec::new());
         };
