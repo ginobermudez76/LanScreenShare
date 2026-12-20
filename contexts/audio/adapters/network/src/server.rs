@@ -146,15 +146,40 @@ impl AudioChannelServer {
             })
             .await;
 
-        let writer_task = tokio::spawn(async move {
+        let writer_task = Self::spawn_writer_task(writer, receiver);
+        self.pump_incoming_audio(reader).await;
+
+        self.lock_clients().remove(&client_id);
+        writer_task.abort();
+        let _ = self
+            .events
+            .send(AudioChannelEvent::ClientDisconnected { client_id })
+            .await;
+
+        Ok(session_id)
+    }
+
+    fn spawn_writer_task<W>(
+        mut writer: W,
+        mut receiver: mpsc::Receiver<Vec<u8>>,
+    ) -> tokio::task::JoinHandle<()>
+    where
+        W: AsyncWrite + Unpin + Send + 'static,
+    {
+        tokio::spawn(async move {
             while let Some(packet) = receiver.recv().await {
                 if writer.write_all(&packet).await.is_err() {
                     break;
                 }
                 let _ = writer.flush().await;
             }
-        });
+        })
+    }
 
+    async fn pump_incoming_audio<R>(&self, reader: R)
+    where
+        R: AsyncRead + Unpin + Send + 'static,
+    {
         let mut channel = AudioChannel::new(reader);
         while let Ok(chunk) = channel.read_chunk().await {
             if self
@@ -166,15 +191,6 @@ impl AudioChannelServer {
                 break;
             }
         }
-
-        self.lock_clients().remove(&client_id);
-        writer_task.abort();
-        let _ = self
-            .events
-            .send(AudioChannelEvent::ClientDisconnected { client_id })
-            .await;
-
-        Ok(session_id)
     }
 
     /// Sends a chunk to every attached client, dropping the ones whose queue

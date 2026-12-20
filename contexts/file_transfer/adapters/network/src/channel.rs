@@ -192,11 +192,13 @@ where
         transfer_id: &str,
         reason: &str,
     ) -> Result<(), ChannelError> {
-        self.send_json(
+        self.send_reason_packet(
             FileTransferPacketType::Reject,
-            &FileTransferRejectDto {
-                transfer_id: transfer_id.to_owned(),
-                reason: reason.to_owned(),
+            transfer_id,
+            reason,
+            |id, r| FileTransferRejectDto {
+                transfer_id: id,
+                reason: r,
             },
         )
         .await
@@ -227,14 +229,27 @@ where
         transfer_id: &str,
         reason: &str,
     ) -> Result<(), ChannelError> {
-        self.send_json(
+        self.send_reason_packet(
             FileTransferPacketType::Cancel,
-            &FileTransferCancelDto {
-                transfer_id: transfer_id.to_owned(),
-                reason: reason.to_owned(),
+            transfer_id,
+            reason,
+            |id, r| FileTransferCancelDto {
+                transfer_id: id,
+                reason: r,
             },
         )
         .await
+    }
+
+    async fn send_reason_packet<T: serde::Serialize>(
+        &mut self,
+        packet_type: FileTransferPacketType,
+        transfer_id: &str,
+        reason: &str,
+        build_dto: impl FnOnce(String, String) -> T,
+    ) -> Result<(), ChannelError> {
+        let dto = build_dto(transfer_id.to_owned(), reason.to_owned());
+        self.send_json(packet_type, &dto).await
     }
 
     /// Sends one file chunk.

@@ -125,6 +125,12 @@ pub struct VirtualDisplayCoordinator {
     reconnect_timer_active: bool,
 }
 
+struct DisplayConfigRequest<'a> {
+    instance: &'a VirtualDisplayInstance,
+    backend_id: &'a str,
+    base_snapshot: &'a DisplayTopologySnapshot,
+}
+
 impl VirtualDisplayCoordinator {
     /// Creates the coordinator with its platform adapters.
     #[must_use]
@@ -239,23 +245,9 @@ impl VirtualDisplayCoordinator {
             &mut events,
         );
 
-        let Some(backend_index) = self
-            .backends
-            .iter()
-            .position(|backend| backend.is_driver_installed())
-        else {
-            self.transition(
-                VirtualDisplayState::Error,
-                Some("No se encontró ningún controlador IDDCx instalado"),
-                &mut events,
-            );
-            return CoordinatorOutcome::new(
-                VirtualDisplayOperationResult::fail(
-                    VirtualDisplayErrorCode::DriverNotInstalled,
-                    "No se encontró un controlador de pantalla virtual instalado.",
-                ),
-                events,
-            );
+        let backend_index = match self.find_installed_backend_index(&mut events) {
+            Ok(index) => index,
+            Err(outcome) => return outcome,
         };
         self.active_backend_index = Some(backend_index);
 
@@ -271,8 +263,10 @@ impl VirtualDisplayCoordinator {
         let Ok(instance) = self.backends[backend_index].create_virtual_monitor(requested_mode)
         else {
             return self.abort_start(
-                VirtualDisplayErrorCode::CreateFailed,
-                "No se pudo inicializar el monitor virtual.",
+                VirtualDisplayOperationResult::fail(
+                    VirtualDisplayErrorCode::CreateFailed,
+                    "No se pudo inicializar el monitor virtual.",
+                ),
                 &base_snapshot,
                 &mut events,
             );
@@ -280,14 +274,55 @@ impl VirtualDisplayCoordinator {
 
         self.active_instance = Some(instance.clone());
 
-        let configure =
-            self.persist_and_configure_display(&instance, &backend_id, &base_snapshot, &mut events);
+        let configure = self.persist_and_configure_display(
+            DisplayConfigRequest {
+                instance: &instance,
+                backend_id: &backend_id,
+                base_snapshot: &base_snapshot,
+            },
+            &mut events,
+        );
         if let Some(failure) =
             self.configure_failure_outcome(&configure, &base_snapshot, &mut events)
         {
             return failure;
         }
 
+        self.finalize_started_session(backend_id, instance, events)
+    }
+
+    fn find_installed_backend_index(
+        &mut self,
+        events: &mut Vec<CoordinatorEvent>,
+    ) -> Result<usize, CoordinatorOutcome> {
+        if let Some(index) = self
+            .backends
+            .iter()
+            .position(|backend| backend.is_driver_installed())
+        {
+            return Ok(index);
+        }
+
+        self.transition(
+            VirtualDisplayState::Error,
+            Some("No se encontró ningún controlador IDDCx instalado"),
+            events,
+        );
+        Err(CoordinatorOutcome::new(
+            VirtualDisplayOperationResult::fail(
+                VirtualDisplayErrorCode::DriverNotInstalled,
+                "No se encontró un controlador de pantalla virtual instalado.",
+            ),
+            std::mem::take(events),
+        ))
+    }
+
+    fn finalize_started_session(
+        &mut self,
+        backend_id: String,
+        instance: VirtualDisplayInstance,
+        mut events: Vec<CoordinatorEvent>,
+    ) -> CoordinatorOutcome {
         let session = VirtualDisplaySessionInfo {
             backend_id,
             monitor_id: instance.monitor_id.clone(),
@@ -317,36 +352,35 @@ impl VirtualDisplayCoordinator {
             events,
         )
     }
+
     fn abort_start(
         &mut self,
-        error_code: VirtualDisplayErrorCode,
-        message: &str,
+        failure: VirtualDisplayOperationResult,
         rollback_snapshot: &DisplayTopologySnapshot,
         events: &mut Vec<CoordinatorEvent>,
     ) -> CoordinatorOutcome {
         self.teardown_active_resources(Some(rollback_snapshot), events);
-        self.transition(VirtualDisplayState::Inactive, Some(message), events);
-        CoordinatorOutcome::new(
-            VirtualDisplayOperationResult::fail(error_code, message),
-            std::mem::take(events),
-        )
+        self.transition(
+            VirtualDisplayState::Inactive,
+            failure.message.as_deref(),
+            events,
+        );
+        CoordinatorOutcome::new(failure, std::mem::take(events))
     }
 
     /// Saves the topology backup, launches the watchdog and applies the
     /// extended layout.
     fn persist_and_configure_display(
         &mut self,
-        instance: &VirtualDisplayInstance,
-        backend_id: &str,
-        base_snapshot: &DisplayTopologySnapshot,
+        request: DisplayConfigRequest<'_>,
         events: &mut Vec<CoordinatorEvent>,
     ) -> ConfigureOutcome {
-        let mut enriched_snapshot = base_snapshot.clone();
-        enriched_snapshot.backend_id = Some(backend_id.to_owned());
-        enriched_snapshot.virtual_monitor_id = Some(instance.monitor_id.clone());
+        let mut enriched_snapshot = request.base_snapshot.clone();
+        enriched_snapshot.backend_id = Some(request.backend_id.to_owned());
+        enriched_snapshot.virtual_monitor_id = Some(request.instance.monitor_id.clone());
         enriched_snapshot
             .virtual_device_name
-            .clone_from(&instance.device_name);
+            .clone_from(&request.instance.device_name);
         self.saved_snapshot = Some(enriched_snapshot.clone());
 
         if self.snapshot_repository.save(&enriched_snapshot).is_err() {
@@ -357,8 +391,8 @@ impl VirtualDisplayCoordinator {
             self.watchdog_handle = launcher.start_watchdog(&VirtualDisplayWatchdogLaunchOptions {
                 parent_pid: std::process::id(),
                 snapshot_path: self.snapshot_repository.location().to_owned(),
-                monitor_id: instance.monitor_id.clone(),
-                backend_id: backend_id.to_owned(),
+                monitor_id: request.instance.monitor_id.clone(),
+                backend_id: request.backend_id.to_owned(),
             });
         }
 
@@ -367,10 +401,10 @@ impl VirtualDisplayCoordinator {
             Some("Aplicando topología Extendida (CCD)"),
             events,
         );
-        if self
-            .topology_manager
-            .apply_extend_topology(instance.device_name.as_deref(), instance.mode)
-        {
+        if self.topology_manager.apply_extend_topology(
+            request.instance.device_name.as_deref(),
+            request.instance.mode,
+        ) {
             ConfigureOutcome::Configured
         } else {
             ConfigureOutcome::TopologyFailed
@@ -388,25 +422,22 @@ impl VirtualDisplayCoordinator {
         match configure {
             ConfigureOutcome::Configured => None,
             ConfigureOutcome::SnapshotSaveFailed => Some(self.abort_start(
-                VirtualDisplayErrorCode::TopologyFailed,
-                "No se pudo guardar el respaldo de la topología.",
+                VirtualDisplayOperationResult::fail(
+                    VirtualDisplayErrorCode::TopologyFailed,
+                    "No se pudo guardar el respaldo de la topología.",
+                ),
                 base_snapshot,
                 events,
             )),
             ConfigureOutcome::TopologyFailed => {
                 let snapshot = self.saved_snapshot.clone();
-                self.teardown_active_resources(snapshot.as_ref(), events);
-                self.transition(
-                    VirtualDisplayState::Inactive,
-                    Some("No se pudo aplicar la topología extendida en Windows."),
-                    events,
-                );
-                Some(CoordinatorOutcome::new(
+                Some(self.abort_start(
                     VirtualDisplayOperationResult::fail(
                         VirtualDisplayErrorCode::TopologyFailed,
                         "No se pudo aplicar la topología extendida en Windows.",
                     ),
-                    std::mem::take(events),
+                    snapshot.as_ref().unwrap_or(base_snapshot),
+                    events,
                 ))
             }
         }
@@ -532,32 +563,30 @@ impl VirtualDisplayCoordinator {
 
     /// Handles connectivity recovery.
     pub fn handle_network_reconnected(&mut self) -> Vec<CoordinatorEvent> {
-        let mut events = Vec::new();
-        if self.state == VirtualDisplayState::Reconnecting {
-            events.extend(self.cancel_reconnect_timer());
-            self.transition(
-                VirtualDisplayState::Streaming,
-                Some("Conectividad recuperada"),
-                &mut events,
-            );
+        if self.state != VirtualDisplayState::Reconnecting {
+            return Vec::new();
         }
-        events
+        self.cancel_reconnect_and_transition(VirtualDisplayState::Streaming, "Conectividad recuperada")
     }
 
     /// Handles system suspend.
     pub fn handle_system_suspend(&mut self) -> Vec<CoordinatorEvent> {
-        let mut events = Vec::new();
-        if matches!(
+        if !matches!(
             self.state,
             VirtualDisplayState::Streaming | VirtualDisplayState::Reconnecting
         ) {
-            events.extend(self.cancel_reconnect_timer());
-            self.transition(
-                VirtualDisplayState::Suspended,
-                Some("Sistema en suspensión"),
-                &mut events,
-            );
+            return Vec::new();
         }
+        self.cancel_reconnect_and_transition(VirtualDisplayState::Suspended, "Sistema en suspensión")
+    }
+
+    fn cancel_reconnect_and_transition(
+        &mut self,
+        next_state: VirtualDisplayState,
+        reason: &str,
+    ) -> Vec<CoordinatorEvent> {
+        let mut events = self.cancel_reconnect_timer();
+        self.transition(next_state, Some(reason), &mut events);
         events
     }
 
@@ -600,45 +629,40 @@ impl VirtualDisplayCoordinator {
 
     /// Stops the extended display and restores the topology.
     pub fn stop_extended_display(&mut self) -> Vec<CoordinatorEvent> {
-        let mut events = Vec::new();
         if self.state == VirtualDisplayState::Inactive && self.active_instance.is_none() {
-            return events;
+            return Vec::new();
         }
-
-        self.transition(
-            VirtualDisplayState::Destroying,
-            Some("Desmontando monitor virtual y restaurando topología"),
-            &mut events,
-        );
-        let snapshot = self.saved_snapshot.clone();
-        self.teardown_active_resources(snapshot.as_ref(), &mut events);
-        self.transition(
-            VirtualDisplayState::Inactive,
-            Some("Pantalla extendida finalizada"),
-            &mut events,
-        );
-        events
+        self.teardown_to_inactive(
+            "Desmontando monitor virtual y restaurando topología",
+            "Pantalla extendida finalizada",
+        )
     }
 
     /// Called by the runtime when the reconnect countdown fires.
     pub fn handle_reconnect_timeout(&mut self) -> Vec<CoordinatorEvent> {
-        let mut events = Vec::new();
         if self.state != VirtualDisplayState::Reconnecting {
-            return events;
+            return Vec::new();
         }
+        self.teardown_to_inactive(
+            "Timeout de reconexión agotado",
+            "Monitor virtual destruido por timeout",
+        )
+    }
 
+    fn teardown_to_inactive(
+        &mut self,
+        destroying_reason: &str,
+        inactive_reason: &str,
+    ) -> Vec<CoordinatorEvent> {
+        let mut events = Vec::new();
         self.transition(
             VirtualDisplayState::Destroying,
-            Some("Timeout de reconexión agotado"),
+            Some(destroying_reason),
             &mut events,
         );
         let snapshot = self.saved_snapshot.clone();
         self.teardown_active_resources(snapshot.as_ref(), &mut events);
-        self.transition(
-            VirtualDisplayState::Inactive,
-            Some("Monitor virtual destruido por timeout"),
-            &mut events,
-        );
+        self.transition(VirtualDisplayState::Inactive, Some(inactive_reason), &mut events);
         events
     }
 

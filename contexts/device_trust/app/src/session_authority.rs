@@ -310,58 +310,51 @@ where
         let (status, events) = {
             let mut inner = self.lock();
             let now = self.clock.now_ms();
-
-            if inner
-                .sessions
-                .get(&request.session_id)
-                .is_some_and(|session| session.is_expired(now))
-            {
-                let events = Self::terminate_locked(&mut inner, &request.session_id);
-                (AttachmentStatus::SessionNotFound, events)
-            } else {
-                let session_is_active = inner
-                    .sessions
-                    .get(&request.session_id)
-                    .is_some_and(|session| session.state() == SessionState::Active);
-
-                if session_is_active {
-                    let token = inner.attachment_tokens.get(&request.token_id).cloned();
-                    match token {
-                        None => (AttachmentStatus::TokenNotFound, Vec::new()),
-                        Some(token)
-                            if token.session_id != request.session_id
-                                || token.peer_fingerprint != request.peer_fingerprint =>
-                        {
-                            (AttachmentStatus::TokenBindingMismatch, Vec::new())
-                        }
-                        Some(token) if token.allowed_channel != request.channel => {
-                            // Preserve the token: a mismatched channel must not
-                            // let a peer invalidate it.
-                            (AttachmentStatus::ChannelMismatch, Vec::new())
-                        }
-                        Some(token) if now > token.expires_at_ms => {
-                            inner.attachment_tokens.remove(&request.token_id);
-                            (AttachmentStatus::TokenExpired, Vec::new())
-                        }
-                        Some(_) => {
-                            // Atomic consumption: only the first success wins.
-                            if inner.attachment_tokens.remove(&request.token_id).is_none() {
-                                (AttachmentStatus::TokenAlreadyConsumed, Vec::new())
-                            } else {
-                                if let Some(session) = inner.sessions.get_mut(&request.session_id) {
-                                    session.attach_channel(request.channel);
-                                }
-                                (AttachmentStatus::Success, Vec::new())
-                            }
-                        }
-                    }
-                } else {
-                    (AttachmentStatus::SessionNotFound, Vec::new())
-                }
-            }
+            Self::try_attach_channel_locked(&mut inner, request, now)
         };
         self.dispatch(events);
         status
+    }
+
+    fn try_attach_channel_locked(
+        inner: &mut AuthorityState,
+        request: &ChannelAttachmentRequest,
+        now: i64,
+    ) -> (AttachmentStatus, Vec<SessionEvent>) {
+        let Some(session) = inner.sessions.get(&request.session_id) else {
+            return (AttachmentStatus::SessionNotFound, Vec::new());
+        };
+        if session.is_expired(now) {
+            let events = Self::terminate_locked(inner, &request.session_id);
+            return (AttachmentStatus::SessionNotFound, events);
+        }
+        if session.state() != SessionState::Active {
+            return (AttachmentStatus::SessionNotFound, Vec::new());
+        }
+
+        let Some(token) = inner.attachment_tokens.get(&request.token_id).cloned() else {
+            return (AttachmentStatus::TokenNotFound, Vec::new());
+        };
+        if token.session_id != request.session_id
+            || token.peer_fingerprint != request.peer_fingerprint
+        {
+            return (AttachmentStatus::TokenBindingMismatch, Vec::new());
+        }
+        if token.allowed_channel != request.channel {
+            // Preserve the token: a mismatched channel must not let a peer invalidate it.
+            return (AttachmentStatus::ChannelMismatch, Vec::new());
+        }
+        if now > token.expires_at_ms {
+            inner.attachment_tokens.remove(&request.token_id);
+            return (AttachmentStatus::TokenExpired, Vec::new());
+        }
+        if inner.attachment_tokens.remove(&request.token_id).is_none() {
+            return (AttachmentStatus::TokenAlreadyConsumed, Vec::new());
+        }
+        if let Some(session) = inner.sessions.get_mut(&request.session_id) {
+            session.attach_channel(request.channel);
+        }
+        (AttachmentStatus::Success, Vec::new())
     }
 
     /// Requests the remote-control lease for a session.

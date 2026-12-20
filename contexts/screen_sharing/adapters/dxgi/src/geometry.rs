@@ -37,25 +37,18 @@ pub fn copy_bgra_rows(source: &[u8], row_pitch: usize, width: usize, height: usi
     }
 
     let mut packed = vec![0_u8; total];
-    if row_pitch == 0 {
+    if row_pitch < row_bytes {
         return packed;
     }
 
-    for row in 0..height {
-        let Some(source_start) = row.checked_mul(row_pitch) else {
-            break;
-        };
-        let Some(source_end) = source_start.checked_add(row_bytes) else {
-            break;
-        };
-        if source_end > source.len() {
+    for (dst_row, src_row) in packed
+        .chunks_exact_mut(row_bytes)
+        .zip(source.chunks(row_pitch))
+    {
+        if src_row.len() < row_bytes {
             break;
         }
-        let Some(destination_start) = row.checked_mul(row_bytes) else {
-            break;
-        };
-        packed[destination_start..destination_start + row_bytes]
-            .copy_from_slice(&source[source_start..source_end]);
+        dst_row.copy_from_slice(&src_row[..row_bytes]);
     }
     packed
 }

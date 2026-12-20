@@ -311,67 +311,80 @@ pub fn cursor_destination(
 /// Sampling is nearest-neighbor instead of Skia's linear filter.
 pub fn blit_cursor(
     frame: &mut [u8],
-    frame_width: usize,
-    frame_height: usize,
+    frame_size: (usize, usize),
     sprite: &CursorSprite,
     destination: CursorDest,
 ) {
-    if sprite.width == 0 || sprite.height == 0 || destination.width <= 0 || destination.height <= 0
-    {
+    let (frame_width, frame_height) = frame_size;
+    if !can_blit_cursor(frame, frame_size, sprite, destination) {
         return;
+    }
+
+    for dy in 0..destination.height {
+        let Some(frame_y) = mapped_frame_coord(destination.top, dy, frame_height) else {
+            continue;
+        };
+        let sprite_y = sprite_index(dy, destination.height, sprite.height);
+
+        for dx in 0..destination.width {
+            let Some(frame_x) = mapped_frame_coord(destination.left, dx, frame_width) else {
+                continue;
+            };
+            let sprite_x = sprite_index(dx, destination.width, sprite.width);
+            blit_cursor_pixel(frame, frame_width, (frame_x, frame_y), sprite, (sprite_x, sprite_y));
+        }
+    }
+}
+
+fn can_blit_cursor(
+    frame: &[u8],
+    (frame_width, frame_height): (usize, usize),
+    sprite: &CursorSprite,
+    destination: CursorDest,
+) -> bool {
+    if sprite.width == 0 || sprite.height == 0 {
+        return false;
+    }
+    if destination.width <= 0 || destination.height <= 0 {
+        return false;
     }
     let Some(frame_len) = frame_width
         .checked_mul(frame_height)
         .and_then(|pixels| pixels.checked_mul(4))
     else {
+        return false;
+    };
+    frame.len() >= frame_len
+}
+
+fn mapped_frame_coord(origin: i32, delta: i32, limit: usize) -> Option<usize> {
+    let coord = origin.checked_add(delta).and_then(|v| usize::try_from(v).ok())?;
+    (coord < limit).then_some(coord)
+}
+
+fn blit_cursor_pixel(
+    frame: &mut [u8],
+    frame_width: usize,
+    (frame_x, frame_y): (usize, usize),
+    sprite: &CursorSprite,
+    (sprite_x, sprite_y): (usize, usize),
+) {
+    let source_offset = (sprite_y * sprite.width + sprite_x) * 4;
+    let frame_offset = (frame_y * frame_width + frame_x) * 4;
+    let (Some(source_pixel), Some(frame_pixel)) = (
+        sprite.color_bgra.get(source_offset..source_offset + 4),
+        frame.get_mut(frame_offset..frame_offset + 4),
+    ) else {
         return;
     };
-    if frame.len() < frame_len {
-        return;
-    }
+    blend_source_over(frame_pixel, source_pixel);
 
-    for dy in 0..destination.height {
-        let Some(frame_y) = destination
-            .top
-            .checked_add(dy)
-            .and_then(|value| usize::try_from(value).ok())
-        else {
-            continue;
-        };
-        if frame_y >= frame_height {
-            continue;
-        }
-        let sprite_y = sprite_index(dy, destination.height, sprite.height);
-
-        for dx in 0..destination.width {
-            let Some(frame_x) = destination
-                .left
-                .checked_add(dx)
-                .and_then(|value| usize::try_from(value).ok())
-            else {
-                continue;
-            };
-            if frame_x >= frame_width {
-                continue;
-            }
-            let sprite_x = sprite_index(dx, destination.width, sprite.width);
-
-            let source_offset = (sprite_y * sprite.width + sprite_x) * 4;
-            let frame_offset = (frame_y * frame_width + frame_x) * 4;
-            let (Some(source_pixel), Some(frame_pixel)) = (
-                sprite.color_bgra.get(source_offset..source_offset + 4),
-                frame.get_mut(frame_offset..frame_offset + 4),
-            ) else {
-                continue;
-            };
-            blend_source_over(frame_pixel, source_pixel);
-
-            if let Some(xor_mask) = &sprite.xor_mask_bgra {
-                if let Some(xor_pixel) = xor_mask.get(source_offset..source_offset + 4) {
-                    blend_difference(frame_pixel, xor_pixel);
-                }
-            }
-        }
+    if let Some(xor_pixel) = sprite
+        .xor_mask_bgra
+        .as_deref()
+        .and_then(|mask| mask.get(source_offset..source_offset + 4))
+    {
+        blend_difference(frame_pixel, xor_pixel);
     }
 }
 
@@ -383,29 +396,35 @@ fn sprite_index(offset: i32, destination_size: i32, sprite_size: usize) -> usize
 }
 
 fn blend_source_over(destination: &mut [u8], source: &[u8]) {
-    let alpha = u32::from(source[3]);
-    if alpha == 0 {
-        return;
-    }
-    let inverse = 255 - alpha;
-    for channel in 0..3 {
-        let blended =
-            u32::from(source[channel]) + (u32::from(destination[channel]) * inverse + 127) / 255;
-        destination[channel] = u8::try_from(blended.min(255)).unwrap_or(255);
-    }
-    let blended_alpha = alpha + (u32::from(destination[3]) * inverse + 127) / 255;
-    destination[3] = u8::try_from(blended_alpha.min(255)).unwrap_or(255);
+    blend_pixel(destination, source, |src, dst, _alpha, inverse| {
+        src + (dst * inverse + 127) / 255
+    });
 }
 
 fn blend_difference(destination: &mut [u8], source: &[u8]) {
+    blend_pixel(destination, source, |src, dst, alpha, inverse| {
+        let difference = src.abs_diff(dst);
+        (difference * alpha + dst * inverse + 127) / 255
+    });
+}
+
+fn blend_pixel(
+    destination: &mut [u8],
+    source: &[u8],
+    channel_blend: impl Fn(u32, u32, u32, u32) -> u32,
+) {
     let alpha = u32::from(source[3]);
     if alpha == 0 {
         return;
     }
     let inverse = 255 - alpha;
     for channel in 0..3 {
-        let difference = u32::from(source[channel]).abs_diff(u32::from(destination[channel]));
-        let blended = (difference * alpha + u32::from(destination[channel]) * inverse + 127) / 255;
+        let blended = channel_blend(
+            u32::from(source[channel]),
+            u32::from(destination[channel]),
+            alpha,
+            inverse,
+        );
         destination[channel] = u8::try_from(blended.min(255)).unwrap_or(255);
     }
     let blended_alpha = alpha + (u32::from(destination[3]) * inverse + 127) / 255;
@@ -522,8 +541,7 @@ mod tests {
         let mut frame = background;
         blit_cursor(
             &mut frame,
-            1,
-            1,
+            (1, 1),
             sprite,
             CursorDest {
                 left: 0,
@@ -569,13 +587,13 @@ mod tests {
         };
 
         let mut dark = [0_u8, 0, 0, 255].repeat(3);
-        blit_cursor(&mut dark, 3, 1, &sprite, destination);
+        blit_cursor(&mut dark, (3, 1), &sprite, destination);
         assert_eq!(&dark[0..4], &[0, 0, 0, 255]);
         assert_eq!(&dark[4..8], &[0, 200, 0, 255]);
         assert_eq!(&dark[8..12], &[255, 255, 255, 255]);
 
         let mut light = [255_u8, 255, 255, 255].repeat(3);
-        blit_cursor(&mut light, 3, 1, &sprite, destination);
+        blit_cursor(&mut light, (3, 1), &sprite, destination);
         assert_eq!(&light[0..4], &[255, 255, 255, 255]);
         assert_eq!(&light[4..8], &[0, 200, 0, 255]);
         assert_eq!(&light[8..12], &[0, 0, 0, 255]);
@@ -609,8 +627,7 @@ mod tests {
 
         blit_cursor(
             &mut frame,
-            2,
-            2,
+            (2, 2),
             &sprite,
             CursorDest {
                 left: 1,

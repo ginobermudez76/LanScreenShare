@@ -321,43 +321,49 @@ impl Renderer {
 
             let frame_bytes = self.spec.frame_bytes();
             if frame_bytes == 0 {
-                self.pending.clear();
-                self.pending_offset = 0;
+                self.clear_pending();
                 return;
             }
-            let pending_frames = (self.pending.len() - self.pending_offset) / frame_bytes;
-            if pending_frames == 0 {
-                self.pending.clear();
-                self.pending_offset = 0;
-                continue;
-            }
-
-            let frames = available.min(u32::try_from(pending_frames).unwrap_or(u32::MAX));
-            let byte_count = usize::try_from(frames).unwrap_or(0) * frame_bytes;
-            let start = self.pending_offset;
-            let end = start + byte_count;
-
-            let Ok(destination) = (unsafe { self.render.GetBuffer(frames) }) else {
+            if self.write_pending_frames(available, frame_bytes).is_none() {
                 return;
-            };
-            if destination.is_null() {
-                return;
-            }
-            let source = self.pending[start..end].as_ptr();
-            #[allow(unsafe_code)] // Win32 audio buffer copy
-            unsafe {
-                ptr::copy_nonoverlapping(source, destination, byte_count);
-            }
-            if unsafe { self.render.ReleaseBuffer(frames, 0) }.is_err() {
-                return;
-            }
-
-            self.pending_offset = end;
-            if self.pending_offset >= self.pending.len() {
-                self.pending.clear();
-                self.pending_offset = 0;
             }
         }
+    }
+
+    fn clear_pending(&mut self) {
+        self.pending.clear();
+        self.pending_offset = 0;
+    }
+
+    #[allow(unsafe_code)] // Win32 audio FFI
+    fn write_pending_frames(&mut self, available: u32, frame_bytes: usize) -> Option<()> {
+        let pending_frames = (self.pending.len() - self.pending_offset) / frame_bytes;
+        if pending_frames == 0 {
+            self.clear_pending();
+            return Some(());
+        }
+
+        let frames = available.min(u32::try_from(pending_frames).unwrap_or(u32::MAX));
+        let byte_count = usize::try_from(frames).unwrap_or(0) * frame_bytes;
+        let start = self.pending_offset;
+        let end = start + byte_count;
+
+        let destination = unsafe { self.render.GetBuffer(frames) }.ok()?;
+        if destination.is_null() {
+            return None;
+        }
+        let source = self.pending[start..end].as_ptr();
+        #[allow(unsafe_code)] // Win32 audio buffer copy
+        unsafe {
+            ptr::copy_nonoverlapping(source, destination, byte_count);
+        }
+        unsafe { self.render.ReleaseBuffer(frames, 0) }.ok()?;
+
+        self.pending_offset = end;
+        if self.pending_offset >= self.pending.len() {
+            self.clear_pending();
+        }
+        Some(())
     }
 
     /// Pops and converts the next chunk, if any.

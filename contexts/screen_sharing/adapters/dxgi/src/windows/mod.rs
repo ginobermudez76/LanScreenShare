@@ -386,10 +386,11 @@ fn process_frame(
             (
                 scale_bgra_bilinear(
                     &packed,
-                    source_width,
-                    source_height,
-                    usize::try_from(target_width).ok()?,
-                    usize::try_from(target_height).ok()?,
+                    (source_width, source_height),
+                    (
+                        usize::try_from(target_width).ok()?,
+                        usize::try_from(target_height).ok()?,
+                    ),
                 ),
                 target_width,
                 target_height,
@@ -409,8 +410,10 @@ fn process_frame(
             if let Some(destination) = cursor_destination(sample, sprite, &render_target) {
                 blit_cursor(
                     &mut data,
-                    usize::try_from(final_width).ok()?,
-                    usize::try_from(final_height).ok()?,
+                    (
+                        usize::try_from(final_width).ok()?,
+                        usize::try_from(final_height).ok()?,
+                    ),
                     sprite,
                     destination,
                 );

@@ -104,17 +104,14 @@ impl Win32InputSimulator {
         &mut self,
         button: RemoteMouseButton,
         is_down: bool,
-        normalized_x: f32,
-        normalized_y: f32,
+        (normalized_x, normalized_y): (f32, f32),
     ) {
         if normalized_x >= 0.0 && normalized_y >= 0.0 {
             self.send_mouse_move(normalized_x, normalized_y);
         }
 
-        if is_down && self.is_target_window_valid() {
-            if let Some(source) = &self.target_source {
-                set_foreground_window(hwnd(source.handle));
-            }
+        if is_down {
+            self.focus_target_window();
         }
 
         let flag = if is_down {
@@ -128,6 +125,15 @@ impl Win32InputSimulator {
 
         if send_mouse_input(flag, 0) > 0 {
             self.tracker.record_mouse_button(button, is_down);
+        }
+    }
+
+    fn focus_target_window(&self) {
+        if !self.is_target_window_valid() {
+            return;
+        }
+        if let Some(source) = &self.target_source {
+            set_foreground_window(hwnd(source.handle));
         }
     }
 
@@ -170,10 +176,10 @@ impl InputSimulatorService for Win32InputSimulator {
                 rounded_relative(input.normalized_y),
             ),
             InputEventType::MouseDown => {
-                self.send_mouse_button(input.button, true, input.normalized_x, input.normalized_y);
+                self.send_mouse_button(input.button, true, (input.normalized_x, input.normalized_y));
             }
             InputEventType::MouseUp => {
-                self.send_mouse_button(input.button, false, input.normalized_x, input.normalized_y);
+                self.send_mouse_button(input.button, false, (input.normalized_x, input.normalized_y));
             }
             InputEventType::MouseWheel => {
                 self.send_mouse_wheel(input.wheel_delta, input.normalized_x, input.normalized_y);
@@ -195,15 +201,11 @@ impl InputSimulatorService for Win32InputSimulator {
             return;
         }
 
-        for key_code in keys {
-            if let Ok(virtual_key) = u16::try_from(key_code) {
-                send_key_input(virtual_key, false);
-            }
+        for virtual_key in keys.into_iter().filter_map(|k| u16::try_from(k).ok()) {
+            send_key_input(virtual_key, false);
         }
-        for button in buttons {
-            if let Some(flag) = mouse_button_up_flag(button) {
-                send_mouse_input(flag, 0);
-            }
+        for flag in buttons.into_iter().filter_map(mouse_button_up_flag) {
+            send_mouse_input(flag, 0);
         }
         self.tracker.reset();
     }

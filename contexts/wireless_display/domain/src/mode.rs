@@ -72,25 +72,18 @@ impl VirtualDisplayModeValidator {
             return None;
         }
 
-        if let Some(target) = preferred {
-            if valid.contains(&target) {
-                return Some(target);
-            }
+        if let Some(target) = preferred.filter(|t| valid.contains(t)) {
+            return Some(target);
         }
 
-        let key = |mode: &VirtualDisplayMode| {
+        // `max_by_key` returns the last maximum on ties, so reversing preserves
+        // the first advertised mode like a stable descending sort.
+        valid.into_iter().rev().max_by_key(|mode| {
             (
                 i64::from(mode.width) * i64::from(mode.height),
                 mode.refresh_rate_hz,
             )
-        };
-        let mut best = valid[0];
-        for mode in &valid[1..] {
-            if key(mode) > key(&best) {
-                best = *mode;
-            }
-        }
-        Some(best)
+        })
     }
 }
 
@@ -137,15 +130,26 @@ mod tests {
     }
 
     #[test]
-    fn prefers_the_requested_mode_when_supported() {
-        let advertised = [mode(1920, 1080, 60), mode(2560, 1440, 60)];
-        assert_eq!(
-            VirtualDisplayModeValidator::select_best_supported_mode(
-                &advertised,
-                Some(mode(1920, 1080, 60))
+    fn selects_preferred_or_falls_back_to_best_advertised() {
+        let cases = [
+            (
+                vec![mode(1920, 1080, 60), mode(2560, 1440, 60)],
+                Some(mode(1920, 1080, 60)),
+                Some(mode(1920, 1080, 60)),
             ),
-            Some(mode(1920, 1080, 60))
-        );
+            (
+                vec![mode(1280, 720, 60)],
+                Some(mode(100, 100, 10)),
+                Some(mode(1280, 720, 60)),
+            ),
+        ];
+
+        for (advertised, preferred, expected) in cases {
+            assert_eq!(
+                VirtualDisplayModeValidator::select_best_supported_mode(&advertised, preferred),
+                expected
+            );
+        }
     }
 
     #[test]
@@ -169,15 +173,5 @@ mod tests {
         );
     }
 
-    #[test]
-    fn unsupported_preference_falls_back_to_best_advertised() {
-        let advertised = [mode(1280, 720, 60)];
-        assert_eq!(
-            VirtualDisplayModeValidator::select_best_supported_mode(
-                &advertised,
-                Some(mode(100, 100, 10))
-            ),
-            Some(mode(1280, 720, 60))
-        );
-    }
+
 }

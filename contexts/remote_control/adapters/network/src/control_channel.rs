@@ -171,9 +171,7 @@ where
     ) -> Result<(), ControlError> {
         let mut packet = [0_u8; PACKET_SIZE];
         write_packet(&mut packet, sequence, timestamp, input)?;
-        self.stream.write_all(&packet).await?;
-        self.stream.flush().await?;
-        Ok(())
+        self.write_and_flush(&packet).await
     }
 
     /// Writes an input packet followed by a UTF-8 text payload (`ClipboardText`
@@ -185,8 +183,7 @@ where
     /// oversized text, or [`ControlError`] on I/O failure.
     pub async fn send_text_payload(
         &mut self,
-        sequence: u64,
-        timestamp: u64,
+        (sequence, timestamp): (u64, u64),
         event_type: InputEventType,
         text: &str,
     ) -> Result<(), ControlError> {
@@ -204,9 +201,7 @@ where
             ..RemoteInputMessage::new(event_type)
         };
         self.send_input(sequence, timestamp, &input).await?;
-        self.stream.write_all(bytes).await?;
-        self.stream.flush().await?;
-        Ok(())
+        self.write_and_flush(bytes).await
     }
 
     /// Writes one `LSDC` display control packet.
@@ -221,7 +216,11 @@ where
         message: &DisplaySessionControlMessage,
     ) -> Result<(), ControlError> {
         let packet = control_packet::encode_packet(sequence, timestamp, message)?;
-        self.stream.write_all(&packet).await?;
+        self.write_and_flush(&packet).await
+    }
+
+    async fn write_and_flush(&mut self, bytes: &[u8]) -> Result<(), ControlError> {
+        self.stream.write_all(bytes).await?;
         self.stream.flush().await?;
         Ok(())
     }
@@ -269,11 +268,11 @@ mod tests {
         let mut receiver = ControlChannel::new(stream_b);
 
         sender
-            .send_text_payload(1, 10, InputEventType::ClipboardText, "hola")
+            .send_text_payload((1, 10), InputEventType::ClipboardText, "hola")
             .await
             .unwrap();
         sender
-            .send_text_payload(2, 11, InputEventType::SelectSource, "monitor-2")
+            .send_text_payload((2, 11), InputEventType::SelectSource, "monitor-2")
             .await
             .unwrap();
 
