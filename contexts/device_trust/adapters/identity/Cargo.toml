@@ -1,0 +1,17 @@
+[package]
+name = "device_trust_identity"
+description = "File-based mTLS identity storage adapter with strict POSIX permissions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+device_trust_app.workspace = true
+shared_kernel.workspace = true
+rcgen = "0.13"
+time = { version = "0.3", default-features = false, features = ["std"] }
+x509-parser = "0.16"
+
+[lints]
+workspace = true

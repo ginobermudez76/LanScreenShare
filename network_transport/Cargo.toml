@@ -1,0 +1,23 @@
+[package]
+name = "network_transport"
+description = "Generic network framing mechanisms shared by every channel (no business rules)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+shared_kernel.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "time"] }
+tokio-rustls.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+x509-parser = "0.16"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread"] }
+rcgen = "0.13"
+
+[lints]
+workspace = true

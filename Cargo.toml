@@ -1,0 +1,48 @@
+# Virtual workspace root for the Rust migration (see issue #50 and ADR-004).
+# The .NET solution stays in place as the behavioral reference until parity is
+# accepted for every supported platform; nothing here replaces it yet.
+[workspace]
+resolver = "3"
+members = [
+    "shared_kernel",
+    "network_transport",
+    "contexts/device_trust/domain",
+    "contexts/device_trust/app",
+    "contexts/device_trust/adapters/json_store",
+    "contexts/device_trust/adapters/identity",
+    "contexts/device_trust/adapters/network",
+    "contexts/file_transfer/domain",
+    "contexts/file_transfer/adapters/network",
+    "contexts/device_discovery/domain",
+    "contexts/device_discovery/adapters/network",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[workspace.dependencies]
+shared_kernel = { path = "shared_kernel" }
+device_trust_domain = { path = "contexts/device_trust/domain" }
+device_trust_app = { path = "contexts/device_trust/app" }
+device_discovery_domain = { path = "contexts/device_discovery/domain" }
+file_transfer_domain = { path = "contexts/file_transfer/domain" }
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rustls-pki-types = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "warn"
