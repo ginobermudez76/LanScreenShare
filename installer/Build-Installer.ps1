@@ -1,7 +1,8 @@
-﻿param(
+param(
     [string]$Version = "1.0.0",
     [bool]$SelfContained = $true,
-    [switch]$SkipVddDownload
+    [switch]$SkipVddDownload,
+    [string]$LocalSkiaBundleZip = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,6 +14,8 @@ $DesktopProj = Join-Path $RepoRoot "LanScreenShare.Desktop\LanScreenShare.Deskto
 $WatchdogProj = Join-Path $RepoRoot "LanScreenShare.DisplayWatchdog\LanScreenShare.DisplayWatchdog.csproj"
 $SecureHostProj = Join-Path $RepoRoot "LanScreenShare.SecureHost\LanScreenShare.SecureHost.csproj"
 $IssScript = Join-Path $PSScriptRoot "LanScreenShare.iss"
+$InstallNoDngSkiaScript = Join-Path $RepoRoot "scripts\Install-NoDngSkia.ps1"
+$VerifyNoDngSkiaScript = Join-Path $RepoRoot "scripts\Verify-NoDngSkia.ps1"
 
 $VddDriverUrl = "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/25.7.23/VirtualDisplayDriver-x86.Driver.Only.zip"
 $VddDriverSha256 = "E24210692B442B39AF763536330CE78B423F19342B7A7792C26DE3944E418B3A"
@@ -65,51 +68,74 @@ function Stage-VirtualDisplayDriverPackage {
     }
 }
 
-function Invoke-InstallerBuild {
+function Reset-StagingDirectories {
     Write-Host "[1/4] Limpiando staging anterior..." -ForegroundColor Cyan
-    if (Test-Path (Join-Path $PSScriptRoot "stage")) {
-        Remove-Item (Join-Path $PSScriptRoot "stage") -Recurse -Force
+    $stageRoot = Join-Path $PSScriptRoot "stage"
+    if (Test-Path $stageRoot) {
+        Remove-Item $stageRoot -Recurse -Force
     }
     New-Item -ItemType Directory -Path $StageAppDir -Force | Out-Null
     New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
+}
 
+function Publish-WinX64Target([string]$ProjectPath, [string]$SelfContainedArg, [string[]]$ExtraArgs, [string]$FailureLabel) {
+    $publishArgs = @(
+        "publish",
+        $ProjectPath,
+        "--configuration", "Release",
+        "--runtime", "win-x64",
+        "--self-contained", $SelfContainedArg
+    ) + $ExtraArgs + @("--output", $StageAppDir)
+
+    & dotnet @publishArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "Falló publicación de $FailureLabel."
+    }
+}
+
+function Publish-StagedExecutables {
     Write-Host "[2/4] Publicando LanScreenShare.Desktop (uiAccess=true), Watchdog y SecureHost (self-contained)..." -ForegroundColor Cyan
     $selfContainedArg = if ($SelfContained) { "true" } else { "false" }
-    & dotnet publish $DesktopProj `
-        --configuration Release `
-        --runtime win-x64 `
-        --self-contained $selfContainedArg `
-        "-p:UsePackagedUiAccessManifest=true" `
-        --output $StageAppDir
-    if ($LASTEXITCODE -ne 0) { throw "Falló publicación de LanScreenShare.Desktop." }
 
-    & dotnet publish $WatchdogProj `
-        --configuration Release `
-        --runtime win-x64 `
-        --self-contained $selfContainedArg `
-        --output $StageAppDir
-    if ($LASTEXITCODE -ne 0) { throw "Falló publicación de LanScreenShare.DisplayWatchdog." }
-
-    & dotnet publish $SecureHostProj `
-        --configuration Release `
-        --runtime win-x64 `
-        --self-contained $selfContainedArg `
-        --output $StageAppDir
-    if ($LASTEXITCODE -ne 0) { throw "Falló publicación de LanScreenShare.SecureHost." }
+    Publish-WinX64Target -ProjectPath $DesktopProj -SelfContainedArg $selfContainedArg -ExtraArgs @("-p:UsePackagedUiAccessManifest=true") -FailureLabel "LanScreenShare.Desktop"
+    Publish-WinX64Target -ProjectPath $WatchdogProj -SelfContainedArg $selfContainedArg -ExtraArgs @() -FailureLabel "LanScreenShare.DisplayWatchdog"
+    Publish-WinX64Target -ProjectPath $SecureHostProj -SelfContainedArg $selfContainedArg -ExtraArgs @() -FailureLabel "LanScreenShare.SecureHost"
 
     Assert-StagedExecutableExists "LanScreenShare.Desktop.exe"
     Assert-StagedExecutableExists "LanScreenShare.DisplayWatchdog.exe"
     Assert-StagedExecutableExists "LanScreenShare.SecureHost.exe"
+}
 
-    Stage-VirtualDisplayDriverPackage
+function Install-VerifiedNoDngSkia {
+    Write-Host "[3.5/4] Sustituyendo y verificando libSkiaSharp.dll libre de DNG..." -ForegroundColor Cyan
+    & $InstallNoDngSkiaScript -TargetDir $StageAppDir -LocalBundleZip $LocalSkiaBundleZip
+    if ($LASTEXITCODE -ne 0) {
+        throw "Falló inyección de libSkiaSharp.dll sin DNG."
+    }
+    & $VerifyNoDngSkiaScript -TargetDir $StageAppDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "Falló verificación fail-closed de libSkiaSharp.dll sin DNG."
+    }
+}
 
+function Compile-InnoSetupPackage {
     Write-Host "[4/4] Compilando instalador con Inno Setup..." -ForegroundColor Cyan
     $iscc = Find-InnoSetupCompiler
     & $iscc "/DMyAppVersion=$Version" "/DPublishDir=$StageAppDir" "/DOutputDir=$OutputDir" $IssScript
-    if ($LASTEXITCODE -ne 0) { throw "Falló compilación de Inno Setup." }
+    if ($LASTEXITCODE -ne 0) {
+        throw "Falló compilación de Inno Setup."
+    }
 
     $setupExe = Join-Path $OutputDir "LanScreenShare-Setup.exe"
     Write-Host "`nInstalador generado exitosamente: $setupExe" -ForegroundColor Green
+}
+
+function Invoke-InstallerBuild {
+    Reset-StagingDirectories
+    Publish-StagedExecutables
+    Stage-VirtualDisplayDriverPackage
+    Install-VerifiedNoDngSkia
+    Compile-InnoSetupPackage
 }
 
 Invoke-InstallerBuild

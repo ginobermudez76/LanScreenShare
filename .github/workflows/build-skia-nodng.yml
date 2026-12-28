@@ -3,7 +3,7 @@ name: Build DNG-Free Native libSkiaSharp (win-x64)
 on:
   push:
     branches:
-      - "build/skia-without-dng-win-x64"
+      - "main"
     paths:
       - "native/skia-nodng/DEPS.nodng"
       - "native/skia-nodng/win-x64.args.gn"
@@ -23,7 +23,7 @@ on:
         default: "true"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-skia-nodng-${{ github.ref }}
@@ -34,6 +34,8 @@ jobs:
     name: Compile & Audit DNG-Free libSkiaSharp (win-x64)
     runs-on: windows-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
