@@ -53,6 +53,8 @@ publish/
 installer/stage/
 installer/output/
 Drivers/
+native/skia-nodng/dist/
+.cache/
 
 ## Rust
 /target/
