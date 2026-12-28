@@ -1,19 +1,52 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using LanScreenShare.Core.Display;
 
 namespace LanScreenShare.Desktop
 {
-    internal static class NativeDisplayHelper
+    internal static partial class NativeDisplayHelper
     {
         private const int EnumCurrentSettings = -1;
         private const int DefaultRefreshRateHz = 60;
 
-        public static VirtualDisplayMode? TryGetPrimaryPhysicalDisplayMode()
+        internal readonly record struct RawPhysicalDisplayMetrics(
+            uint Width,
+            uint Height,
+            uint DisplayFrequencyHz);
+
+        internal readonly record struct PhysicalDisplayProbe(
+            bool IsWindows,
+            Func<RawPhysicalDisplayMetrics?> QueryMetrics);
+
+        public static VirtualDisplayMode? TryGetPrimaryPhysicalDisplayMode() =>
+            ResolvePhysicalDisplayMode(new PhysicalDisplayProbe(
+                OperatingSystem.IsWindows(),
+                QueryWindowsPrimaryDisplayMetrics));
+
+        internal static VirtualDisplayMode? ResolvePhysicalDisplayMode(PhysicalDisplayProbe probe)
         {
-            if (!OperatingSystem.IsWindows())
+            if (!probe.IsWindows)
                 return null;
 
+            return probe.QueryMetrics() is { } metrics
+                ? NormalizePhysicalDisplayMode(metrics)
+                : null;
+        }
+
+        internal static VirtualDisplayMode? NormalizePhysicalDisplayMode(RawPhysicalDisplayMetrics metrics)
+        {
+            int rawHz = (int)metrics.DisplayFrequencyHz;
+            int refreshHz = rawHz > 1
+                ? Math.Clamp(rawHz, VirtualDisplayModeValidator.MinRefreshRateHz, VirtualDisplayModeValidator.MaxRefreshRateHz)
+                : DefaultRefreshRateHz;
+
+            var mode = new VirtualDisplayMode((int)metrics.Width, (int)metrics.Height, refreshHz);
+            return VirtualDisplayModeValidator.IsSupported(in mode) ? mode : null;
+        }
+
+        private static RawPhysicalDisplayMetrics? QueryWindowsPrimaryDisplayMetrics()
+        {
             var devMode = new DevModeW
             {
                 dmSize = (ushort)Marshal.SizeOf<DevModeW>()
@@ -22,30 +55,30 @@ namespace LanScreenShare.Desktop
             if (!EnumDisplaySettingsW(null, EnumCurrentSettings, ref devMode))
                 return null;
 
-            int width = (int)devMode.dmPelsWidth;
-            int height = (int)devMode.dmPelsHeight;
-            int rawHz = (int)devMode.dmDisplayFrequency;
-            int refreshHz = rawHz > 1
-                ? Math.Clamp(rawHz, VirtualDisplayModeValidator.MinRefreshRateHz, VirtualDisplayModeValidator.MaxRefreshRateHz)
-                : DefaultRefreshRateHz;
-
-            var mode = new VirtualDisplayMode(width, height, refreshHz);
-            return VirtualDisplayModeValidator.IsSupported(in mode) ? mode : null;
+            return new RawPhysicalDisplayMetrics(
+                devMode.dmPelsWidth,
+                devMode.dmPelsHeight,
+                devMode.dmDisplayFrequency);
         }
 
-        [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [LibraryImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", StringMarshalling = StringMarshalling.Utf16)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool EnumDisplaySettingsW(
+        private static partial bool EnumDisplaySettingsW(
             string? lpszDeviceName,
             int iModeNum,
             ref DevModeW lpDevMode);
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct DevModeW
+        [InlineArray(32)]
+        internal struct Utf16Buffer32
         {
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-            public string dmDeviceName;
+            public ushort Element0;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct DevModeW
+        {
+            public Utf16Buffer32 dmDeviceName;
             public ushort dmSpecVersion;
             public ushort dmDriverVersion;
             public ushort dmSize;
@@ -60,8 +93,7 @@ namespace LanScreenShare.Desktop
             public short dmYResolution;
             public short dmTTOption;
             public short dmCollate;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-            public string dmFormName;
+            public Utf16Buffer32 dmFormName;
             public ushort dmLogPixels;
             public uint dmBitsPerPel;
             public uint dmPelsWidth;

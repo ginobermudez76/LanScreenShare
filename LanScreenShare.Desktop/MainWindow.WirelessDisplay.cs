@@ -221,12 +221,9 @@ namespace LanScreenShare.Desktop
                 new(1280, 720, 60)
             ];
 
-            foreach (var mode in standardModes)
+            foreach (var mode in standardModes.Where(mode => !modes.Contains(mode)))
             {
-                if (!modes.Contains(mode))
-                {
-                    modes.Add(mode);
-                }
+                modes.Add(mode);
             }
 
             return new DisplayCapabilitiesDto

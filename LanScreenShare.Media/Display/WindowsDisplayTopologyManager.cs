@@ -98,31 +98,64 @@ namespace LanScreenShare.Media.Display
             return copy;
         }
 
+        internal readonly record struct TargetModeQuery(
+            Luid AdapterId,
+            uint TargetId,
+            VirtualDisplayMode DesiredMode)
+        {
+            public bool Matches(in DisplayConfigModeInfo candidate)
+            {
+                if (candidate.InfoType != DisplayConfigModeInfoTypeTarget)
+                    return false;
+
+                return MatchesEndpoint(in candidate) && MatchesResolution(in candidate);
+            }
+
+            public double ComputeRefreshDelta(in DisplayConfigModeInfo candidate)
+            {
+                double hz = candidate.TargetVSyncDenominator > 0
+                    ? candidate.TargetVSyncNumerator / (double)candidate.TargetVSyncDenominator
+                    : 0;
+                return Math.Abs(hz - DesiredMode.RefreshRateHz);
+            }
+
+            private bool MatchesEndpoint(in DisplayConfigModeInfo candidate)
+            {
+                if (candidate.Id != TargetId)
+                    return false;
+
+                return candidate.AdapterId.LowPart == AdapterId.LowPart
+                    && candidate.AdapterId.HighPart == AdapterId.HighPart;
+            }
+
+            private bool MatchesResolution(in DisplayConfigModeInfo candidate) =>
+                candidate.TargetActiveWidth == (uint)DesiredMode.Width
+                && candidate.TargetActiveHeight == (uint)DesiredMode.Height;
+        }
+
+        internal readonly record struct CcdDatabaseSnapshot(
+            DisplayConfigPathInfo[] Paths,
+            DisplayConfigModeInfo[] Modes);
+
+        internal readonly record struct ActivePathUpdateRequest(
+            CcdDatabaseSnapshot Database,
+            string? PreferredDeviceName,
+            VirtualDisplayMode DesiredMode,
+            Func<Luid, uint, string?> QueryDeviceName);
+
         internal static int FindTargetModeIndex(
             DisplayConfigModeInfo[] modes,
-            Luid targetAdapterId,
-            uint targetId,
-            VirtualDisplayMode mode)
+            TargetModeQuery query)
         {
             int bestIndex = -1;
             double bestRefreshDelta = double.MaxValue;
             for (int i = 0; i < modes.Length; i++)
             {
-                var candidate = modes[i];
-                if (candidate.InfoType != DisplayConfigModeInfoTypeTarget)
-                    continue;
-                if (candidate.AdapterId.LowPart != targetAdapterId.LowPart ||
-                    candidate.AdapterId.HighPart != targetAdapterId.HighPart ||
-                    candidate.Id != targetId)
-                    continue;
-                if (candidate.TargetActiveWidth != (uint)mode.Width ||
-                    candidate.TargetActiveHeight != (uint)mode.Height)
+                ref readonly var candidate = ref modes[i];
+                if (!query.Matches(in candidate))
                     continue;
 
-                double hz = candidate.TargetVSyncDenominator > 0
-                    ? candidate.TargetVSyncNumerator / (double)candidate.TargetVSyncDenominator
-                    : 0;
-                double delta = Math.Abs(hz - mode.RefreshRateHz);
+                double delta = query.ComputeRefreshDelta(in candidate);
                 if (delta < bestRefreshDelta)
                 {
                     bestRefreshDelta = delta;
@@ -131,6 +164,52 @@ namespace LanScreenShare.Media.Display
             }
 
             return bestIndex;
+        }
+
+        internal static DisplayConfigPathInfo[]? TryBuildUpdatedActivePaths(ActivePathUpdateRequest request)
+        {
+            var activePaths = request.Database.Paths
+                .Where(p => (p.Flags & DisplayConfigPathActive) != 0)
+                .ToArray();
+            if (activePaths.Length == 0)
+                return null;
+
+            int targetIndex = SelectActivePathIndex(activePaths, request.PreferredDeviceName, request.QueryDeviceName);
+            var targetPath = activePaths[targetIndex];
+            var query = new TargetModeQuery(
+                targetPath.TargetInfo.AdapterId,
+                targetPath.TargetInfo.Id,
+                request.DesiredMode);
+
+            int modeIndex = FindTargetModeIndex(request.Database.Modes, query);
+            if (modeIndex < 0)
+                return null;
+
+            var chosenMode = request.Database.Modes[modeIndex];
+            targetPath.TargetInfo.ModeInfoIdx = (uint)modeIndex;
+            targetPath.TargetInfo.RefreshRateNumerator = chosenMode.TargetVSyncNumerator;
+            targetPath.TargetInfo.RefreshRateDenominator = chosenMode.TargetVSyncDenominator;
+            activePaths[targetIndex] = targetPath;
+            return activePaths;
+        }
+
+        internal static int SelectActivePathIndex(
+            DisplayConfigPathInfo[] activePaths,
+            string? deviceName,
+            Func<Luid, uint, string?> queryDeviceName)
+        {
+            if (!string.IsNullOrWhiteSpace(deviceName))
+            {
+                for (int i = 0; i < activePaths.Length; i++)
+                {
+                    var source = activePaths[i].SourceInfo;
+                    string? gdiName = queryDeviceName(source.AdapterId, source.Id);
+                    if (string.Equals(gdiName, deviceName, StringComparison.OrdinalIgnoreCase))
+                        return i;
+                }
+            }
+
+            return activePaths.Length - 1;
         }
 
         internal const int SourceDeviceNamePacketSize = 84;
@@ -372,38 +451,14 @@ namespace LanScreenShare.Media.Display
             public bool TryQueryActiveDisplayPaths(out IReadOnlyList<DisplayPathSnapshot> paths)
             {
                 paths = Array.Empty<DisplayPathSnapshot>();
-                if (GetDisplayConfigBufferSizes(QdcOnlyActivePaths, out uint pathCount, out uint modeCount) != 0)
+                if (!TryQueryDisplayDatabase(QdcOnlyActivePaths, out var database))
                     return false;
-                if (pathCount == 0)
-                    return true;
 
-                var pathInfos = new DisplayConfigPathInfo[pathCount];
-                var modeInfos = new DisplayConfigModeInfo[modeCount];
-                var pathsHandle = GCHandle.Alloc(pathInfos, GCHandleType.Pinned);
-                var modesHandle = GCHandle.Alloc(modeInfos, GCHandleType.Pinned);
-                try
+                var result = new List<DisplayPathSnapshot>(database.Paths.Length);
+                foreach (var pathInfo in database.Paths)
                 {
-                    int err = QueryDisplayConfig(
-                        QdcOnlyActivePaths,
-                        ref pathCount,
-                        pathsHandle.AddrOfPinnedObject(),
-                        ref modeCount,
-                        modesHandle.AddrOfPinnedObject(),
-                        IntPtr.Zero);
-                    if (err != 0)
-                        return false;
-                }
-                finally
-                {
-                    pathsHandle.Free();
-                    modesHandle.Free();
-                }
-
-                var result = new List<DisplayPathSnapshot>((int)pathCount);
-                for (int i = 0; i < (int)pathCount; i++)
-                {
-                    var snap = ToSnapshot(pathInfos[i], modeInfos);
-                    string? gdiName = QuerySourceDeviceName(pathInfos[i].SourceInfo.AdapterId, pathInfos[i].SourceInfo.Id);
+                    var snap = ToSnapshot(in pathInfo, database.Modes);
+                    string? gdiName = QuerySourceDeviceName(pathInfo.SourceInfo.AdapterId, pathInfo.SourceInfo.Id);
                     result.Add(string.IsNullOrWhiteSpace(gdiName) ? snap : snap with { DeviceName = gdiName });
                 }
 
@@ -433,8 +488,22 @@ namespace LanScreenShare.Media.Display
                 if (!VirtualDisplayModeValidator.IsSupported(in mode))
                     return false;
 
-                if (GetDisplayConfigBufferSizes(QdcDatabaseCurrent, out uint pathCount, out uint modeCount) != 0 || pathCount == 0)
+                if (!TryQueryDisplayDatabase(QdcDatabaseCurrent, out var database))
                     return false;
+
+                var updatedPaths = WindowsDisplayTopologyManager.TryBuildUpdatedActivePaths(
+                    new ActivePathUpdateRequest(database, deviceName, mode, QuerySourceDeviceName));
+
+                return updatedPaths != null && InvokeSetDisplayConfig(updatedPaths, database.Modes);
+            }
+
+            private static bool TryQueryDisplayDatabase(uint flags, out CcdDatabaseSnapshot database)
+            {
+                database = new CcdDatabaseSnapshot(Array.Empty<DisplayConfigPathInfo>(), Array.Empty<DisplayConfigModeInfo>());
+                if (GetDisplayConfigBufferSizes(flags, out uint pathCount, out uint modeCount) != 0)
+                    return false;
+                if (pathCount == 0)
+                    return true;
 
                 var pathInfos = new DisplayConfigPathInfo[pathCount];
                 var modeInfos = new DisplayConfigModeInfo[modeCount];
@@ -443,7 +512,7 @@ namespace LanScreenShare.Media.Display
                 try
                 {
                     int err = QueryDisplayConfig(
-                        QdcDatabaseCurrent,
+                        flags,
                         ref pathCount,
                         pathsHandle.AddrOfPinnedObject(),
                         ref modeCount,
@@ -458,46 +527,10 @@ namespace LanScreenShare.Media.Display
                     modesHandle.Free();
                 }
 
-                var activePaths = pathInfos.Where(p => (p.Flags & DisplayConfigPathActive) != 0).ToArray();
-                if (activePaths.Length == 0)
-                    return false;
-
-                int targetIndex = SelectActivePathIndex(activePaths, deviceName);
-                if (targetIndex < 0)
-                    return false;
-
-                var targetPath = activePaths[targetIndex];
-                int modeIndex = WindowsDisplayTopologyManager.FindTargetModeIndex(
-                    modeInfos,
-                    targetPath.TargetInfo.AdapterId,
-                    targetPath.TargetInfo.Id,
-                    mode);
-                if (modeIndex < 0)
-                    return false;
-
-                targetPath.TargetInfo.ModeInfoIdx = (uint)modeIndex;
-                var chosenMode = modeInfos[modeIndex];
-                targetPath.TargetInfo.RefreshRateNumerator = chosenMode.TargetVSyncNumerator;
-                targetPath.TargetInfo.RefreshRateDenominator = chosenMode.TargetVSyncDenominator;
-                activePaths[targetIndex] = targetPath;
-
-                return InvokeSetDisplayConfig(activePaths, modeInfos);
-            }
-
-            private int SelectActivePathIndex(DisplayConfigPathInfo[] activePaths, string? deviceName)
-            {
-                if (!string.IsNullOrWhiteSpace(deviceName))
-                {
-                    for (int i = 0; i < activePaths.Length; i++)
-                    {
-                        var path = activePaths[i];
-                        string? gdiName = QuerySourceDeviceName(path.SourceInfo.AdapterId, path.SourceInfo.Id);
-                        if (string.Equals(gdiName, deviceName, StringComparison.OrdinalIgnoreCase))
-                            return i;
-                    }
-                }
-
-                return activePaths.Length - 1;
+                database = new CcdDatabaseSnapshot(
+                    pathInfos.AsSpan(0, (int)pathCount).ToArray(),
+                    modeInfos.AsSpan(0, (int)modeCount).ToArray());
+                return true;
             }
 
             private static bool InvokeSetDisplayConfig(DisplayConfigPathInfo[] nativePaths, DisplayConfigModeInfo[] nativeModes)
