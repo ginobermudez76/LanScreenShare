@@ -91,3 +91,4 @@ La salida se genera en `installer\output\LanScreenShare-Setup.exe`. Si necesitas
 - [**`docs/adr/ADR-002-UAC-AND-SECURE-DESKTOP-HANDLING.md`**](docs/adr/ADR-002-UAC-AND-SECURE-DESKTOP-HANDLING.md): Manejo de UAC, Winlogon y escritorio seguro.
 - [**`docs/adr/ADR-003-ANDROID-HOST-AND-VIEWER-ARCHITECTURE.md`**](docs/adr/ADR-003-ANDROID-HOST-AND-VIEWER-ARCHITECTURE.md): Arquitectura de Android (.NET 9 + Avalonia UI) para modos Emisor y Visor.
 - [**`docs/PLAN_REFINAMIENTO_ARQUITECTURA_Y_UI.md`**](docs/PLAN_REFINAMIENTO_ARQUITECTURA_Y_UI.md): Plan histórico de refinamiento arquitectónico y mejoras de UI.
+- [**`THIRD-PARTY-NOTICES.md`**](THIRD-PARTY-NOTICES.md) y [**`docs/legal/`**](docs/legal/LICENSE-AUDIT.md): Avisos consolidados de software de terceros, fuentes tipográficas, componentes nativos (`libSkiaSharp` sin DNG, ANGLE, HarfBuzzSharp, Virtual Display Driver) y auditoría documental de licencias.

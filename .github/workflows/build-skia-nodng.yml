@@ -1,16 +1,6 @@
 name: Build DNG-Free Native libSkiaSharp (win-x64)
 
 on:
-  push:
-    branches:
-      - "main"
-    paths:
-      - "native/skia-nodng/DEPS.nodng"
-      - "native/skia-nodng/win-x64.args.gn"
-      - "native/skia-nodng/expected-exports-4.152.1.txt"
-      - "native/skia-nodng/THIRD-PARTY-NOTICES-SKIA-NODNG.txt"
-      - "native/skia-nodng/Build-SkiaNoDng.ps1"
-      - ".github/workflows/build-skia-nodng.yml"
   workflow_dispatch:
     inputs:
       release_tag:
@@ -59,7 +49,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish immutable GitHub Release with binary bundle and Corresponding Source
-        if: ${{ github.event_name == 'push' || inputs.publish_release != 'false' }}
+        if: ${{ inputs.publish_release != 'false' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -90,17 +80,12 @@ jobs:
           $ErrorActionPreference = $prevEap
 
           if ($releaseExists) {
-            gh release upload $env:RELEASE_TAG `
-              "native/skia-nodng/dist/skia-nodng-win-x64.zip" `
-              "native/skia-nodng/dist/skia-nodng-provenance.json" `
-              "native/skia-nodng/dist/$($prov.correspondingSourceFile)" `
-              --clobber
-            gh release edit $env:RELEASE_TAG --notes-file $notesFile
-          } else {
-            gh release create $env:RELEASE_TAG `
-              "native/skia-nodng/dist/skia-nodng-win-x64.zip" `
-              "native/skia-nodng/dist/skia-nodng-provenance.json" `
-              "native/skia-nodng/dist/$($prov.correspondingSourceFile)" `
-              --title "Native libSkiaSharp $($prov.skiaSharpVersion) (win-x64, DNG-Free)" `
-              --notes-file $notesFile
+            throw "Release '$env:RELEASE_TAG' already exists and is immutable. Specify a new release_tag (e.g., skia-nodng-4.152.1-r2) instead of overwriting pinned SHA-256 assets."
           }
+
+          gh release create $env:RELEASE_TAG `
+            "native/skia-nodng/dist/skia-nodng-win-x64.zip" `
+            "native/skia-nodng/dist/skia-nodng-provenance.json" `
+            "native/skia-nodng/dist/$($prov.correspondingSourceFile)" `
+            --title "Native libSkiaSharp $($prov.skiaSharpVersion) (win-x64, DNG-Free)" `
+            --notes-file $notesFile

@@ -7,13 +7,13 @@
   "skiaUseDngSdk": false,
   "skiaUsePiex": false,
   "bundleUrl": "https://github.com/ginobermudez76/LanScreenShare/releases/download/skia-nodng-4.152.1-r1/skia-nodng-win-x64.zip",
-  "bundleSha256": "7E638A7527761B62BD7405278B2571E6EFE4FF56EDE56E8AAA2F3874ADF1CE8B",
+  "bundleSha256": "25A3EE20302C7A26B2E1AAE9906D8EB73400B2823BD7656A5CB8B4885A1EBEF7",
   "dllFileName": "libSkiaSharp.dll",
   "dllSizeBytes": 10277376,
-  "dllSha256": "04F442B3761A8C958D0B17C3DCA3DA9D6E2401227C48C252A41DB71EBF8F1572",
+  "dllSha256": "D6E6ED8138A45373CAD86979C4FBF719C219029A219DA962AA871B6601BF5807",
   "exportedSymbolCount": 990,
   "correspondingSourceUrl": "https://github.com/ginobermudez76/LanScreenShare/releases/download/skia-nodng-4.152.1-r1/skia-nodng-4.152.1-corresponding-source.tar.gz",
-  "correspondingSourceSha256": "4C70FEBDE59F2EA1C3213D47E36627494D0EC8776D7337841B2967E80DCDFE92",
+  "correspondingSourceSha256": "2BD386B5DD5E2D6FD044A0478CDFF6DC8C56A21802C2D47A77CCBF37789BACC9",
   "bannedOfficialNuGetSha256": "3DEEAA66897FB0C4EBDA7D85044702B05B7FBFB380DF9BA86DACB82DF2171D3D",
-  "githubRunUrl": "https://github.com/ginobermudez76/LanScreenShare/actions/runs/52397581528"
+  "githubRunUrl": "https://github.com/ginobermudez76/LanScreenShare/actions/runs/52540121000"
 }

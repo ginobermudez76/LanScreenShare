@@ -49,11 +49,13 @@ jobs:
       - name: Publish Desktop App (Release, win-x64)
         run: dotnet publish LanScreenShare.Desktop/LanScreenShare.Desktop.csproj --configuration Release --runtime win-x64 --no-self-contained --output publish/LanScreenShare.Desktop
 
-      - name: Inject and Verify DNG-Free libSkiaSharp.dll
+      - name: Inject and Verify DNG-Free libSkiaSharp.dll and Third-Party Notices
         shell: pwsh
         run: |
           ./scripts/Install-NoDngSkia.ps1 -TargetDir "publish/LanScreenShare.Desktop"
           ./scripts/Verify-NoDngSkia.ps1 -TargetDir "publish/LanScreenShare.Desktop"
+          ./scripts/Stage-ThirdPartyNotices.ps1 -TargetDir "publish/LanScreenShare.Desktop"
+          ./scripts/Verify-ThirdPartyNotices.ps1 -TargetDir "publish/LanScreenShare.Desktop"
 
       - name: Verify Desktop Executable
         shell: pwsh
