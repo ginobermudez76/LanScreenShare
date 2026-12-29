@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <Copyright>Copyright (C) 2026 LanScreenShare Contributors</Copyright>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/ginobermudez76/LanScreenShare</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+</Project>

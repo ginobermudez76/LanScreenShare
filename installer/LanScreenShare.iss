@@ -10,7 +10,7 @@
 
 #define MyAppName "LanScreenShare"
 #define MyAppPublisher "LanScreenShare"
-#define MyAppURL "https://github.com/ginobermudez76/local_streaming"
+#define MyAppURL "https://github.com/ginobermudez76/LanScreenShare"
 #define MyAppExeName "LanScreenShare.Desktop.exe"
 
 [Setup]
@@ -20,6 +20,7 @@ AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
+LicenseFile=..\LICENSE
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes

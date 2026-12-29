@@ -4,6 +4,8 @@ description = "Cross-context value objects and contracts shared by every bounded
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [lints]

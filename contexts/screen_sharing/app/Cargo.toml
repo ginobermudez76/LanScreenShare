@@ -4,6 +4,8 @@ description = "Screen sharing application: platform service ports (capture, enco
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [dependencies]

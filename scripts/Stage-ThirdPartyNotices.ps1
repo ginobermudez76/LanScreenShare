@@ -56,6 +56,7 @@ function Resolve-DotNetRuntimeNoticeDir {
 }
 
 function Copy-StaticRepositoryNotices([string]$RepoRoot, [string]$ResolvedTarget) {
+    Copy-Item -Force (Join-Path $RepoRoot "LICENSE") (Join-Path $ResolvedTarget "LICENSE")
     Copy-Item -Force (Join-Path $RepoRoot "THIRD-PARTY-NOTICES.md") (Join-Path $ResolvedTarget "THIRD-PARTY-NOTICES.md")
 
     $sourceLicensesDir = Join-Path $RepoRoot "licenses"

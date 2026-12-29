@@ -4,6 +4,8 @@ description = "Wireless display domain: virtual display modes, invitations and s
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [dependencies]

@@ -42,7 +42,17 @@ function Assert-NoticeFileValid([string]$FilePath, [int]$MinBytes) {
     }
 }
 
+function Assert-AgplLicensePresent([string]$Root) {
+    $licensePath = Join-Path $Root "LICENSE"
+    Assert-NoticeFileValid -FilePath $licensePath -MinBytes 30000
+    $licenseText = [System.IO.File]::ReadAllText($licensePath)
+    if (-not $licenseText.Contains("GNU AFFERO GENERAL PUBLIC LICENSE") -or -not $licenseText.Contains("Version 3, 19 November 2007")) {
+        throw "NOTICE GATE FAILED: '$licensePath' does not contain verbatim GNU AGPLv3 text."
+    }
+}
+
 function Assert-CoreNoticesPresent([string]$Root) {
+    Assert-AgplLicensePresent -Root $Root
     Assert-NoticeFileValid -FilePath (Join-Path $Root "THIRD-PARTY-NOTICES.md") -MinBytes 2048
     Assert-NoticeFileValid -FilePath (Join-Path $Root "licenses\THIRD-PARTY-NOTICES-SKIA-NODNG.txt") -MinBytes 10240
     Assert-NoticeFileValid -FilePath (Join-Path $Root "licenses\skia-nodng-provenance.json") -MinBytes 128

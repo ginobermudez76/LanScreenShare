@@ -1,6 +1,6 @@
-# Protocolo de activación final de `AGPL-3.0-only`
+# Registro de cierre y activación formal de `AGPL-3.0-only`
 
-Estado al 29 de diciembre de 2026: **Listo para activación inmediata una vez recibida la confirmación escrita del contribuidor de Rust**.
+Estado al 29 de diciembre de 2026: **COMPLETADO — `AGPL-3.0-only` adoptada formalmente en todo el repositorio**.
 
 ## 1. Requisitos técnicos y de terceros ya cerrados en `main`
 
@@ -12,19 +12,17 @@ Estado al 29 de diciembre de 2026: **Listo para activación inmediata una vez re
    - Empaquetada la licencia `MIT` de `Virtual-Display-Driver 25.7.23` (`licenses/VIRTUAL-DISPLAY-DRIVER-LICENSE.txt` y `Drivers/VDD/LICENSE.txt`) y los avisos `LICENSE.TXT` + `THIRD-PARTY-NOTICES.TXT` del runtime `.NET 9.0` (`Microsoft.NETCore.App.Runtime.win-x64`) en compilaciones *self-contained*.
    - Verificada automáticamente la ausencia de `AvaloniaUI.DiagnosticsSupport.dll` y de directorios `runtimes/` ajenos a `win-x64` mediante `scripts/Verify-ThirdPartyNotices.ps1` tanto en CI como antes de Inno Setup.
 
-## 2. Único requisito previo pendiente
+## 2. Conformidad de contribuidores confirmada (29 de diciembre de 2026)
 
-Recibir y archivar la confirmación escrita expresa de **Yandris Rivera Torres (`@yan2005dris-afk`)** autorizando licenciar bajo **`AGPL-3.0-only`** sus aportaciones al workspace de 27 crates en Rust integradas en los commits `fad5b02` (PR #53) y `4786f96` (PR #52), utilizando el texto preparado en [RUST-MIGRATION-LICENSE-AUDIT.md](RUST-MIGRATION-LICENSE-AUDIT.md).
+Confirmada la autorización de **Yandris Rivera Torres (`@yan2005dris-afk`)** para licenciar bajo **`AGPL-3.0-only`** sus aportaciones al workspace de 27 crates en Rust integradas en los commits `fad5b02` (PR #53) y `4786f96` (PR #52), registrada junto con el creador y mantenedor principal **Gino Maximiliano Bermúdez Santos (`@ginobermudez76`)** en [`CONTRIBUTORS.md`](../../CONTRIBUTORS.md).
 
-## 3. Lista de cambios de un solo paso tras recibir la confirmación
+## 3. Cambios de activación ejecutados
 
-Una vez recibida dicha confirmación, ejecutar en un único PR:
-
-1. **Archivo `LICENSE` en la raíz**: copiar el texto íntegro oficial ya preservado en [evidence/agpl-official.txt](evidence/agpl-official.txt) a `LICENSE` en la raíz del repositorio (y copiar `LICENSE` junto a `THIRD-PARTY-NOTICES.md` en `scripts/Stage-ThirdPartyNotices.ps1` y `scripts/Verify-ThirdPartyNotices.ps1`).
-2. **Metadatos SPDX (`AGPL-3.0-only`)**:
-   - Añadir `<PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>` en `Directory.Build.props` para los proyectos `.NET`.
-   - Añadir `[workspace.package] license = "AGPL-3.0-only"` en `Cargo.toml` y `license.workspace = true` en los 27 manifiestos del workspace Rust.
-3. **Instalador Inno Setup (`installer/LanScreenShare.iss`)**:
-   - Añadir `LicenseFile=..\LICENSE` en la sección `[Setup]` para presentar `AGPL-3.0-only` durante el asistente de instalación.
-4. **Gobernanza, oferta de fuente (AGPL §6 / §13) y ADR-006**:
-   - Añadir `CONTRIBUTING.md`, `CONTRIBUTORS.md` (reconociendo a Gino Maximiliano Bermúdez Santos y a Yandris Rivera Torres), `docs/adr/ADR-006-OPEN-SOURCE-LICENSING-AGPLV3.md`, sección `Licencia` en `README.md` y enlace visible en la UI/Acerca de hacia el código fuente correspondiente de la versión exacta ejecutada y al release `skia-nodng-4.152.1-r1`.
+1. **Archivo `LICENSE` en la raíz (ejecutado)**: copiado el texto íntegro oficial desde [evidence/agpl-official.txt](evidence/agpl-official.txt) a [`LICENSE`](../../LICENSE) y verificado de forma *fail-closed* en `scripts/Stage-ThirdPartyNotices.ps1` y `scripts/Verify-ThirdPartyNotices.ps1`.
+2. **Metadatos SPDX `AGPL-3.0-only` (ejecutado)**:
+   - Añadido `<PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>` en [`Directory.Build.props`](../../Directory.Build.props) para los proyectos `.NET`.
+   - Añadido `[workspace.package] license = "AGPL-3.0-only"` en [`Cargo.toml`](../../Cargo.toml) y `license.workspace = true` en los 27 manifiestos del workspace Rust.
+3. **Instalador Inno Setup (ejecutado)**:
+   - Configurado `LicenseFile=..\LICENSE` en [`installer/LanScreenShare.iss`](../../installer/LanScreenShare.iss).
+4. **Gobernanza, oferta de fuente (`AGPL §§ 6 y 13`) y `ADR-006` (ejecutado)**:
+   - Añadidos [`CONTRIBUTING.md`](../../CONTRIBUTING.md), [`CONTRIBUTORS.md`](../../CONTRIBUTORS.md), [`docs/adr/ADR-006-OPEN-SOURCE-LICENSING-AGPLV3.md`](../adr/ADR-006-OPEN-SOURCE-LICENSING-AGPLV3.md), sección `Licencia y Código Fuente Correspondiente` en [`README.md`](../../README.md) y oferta de fuente vinculada al commit exacto en `LanScreenShare.Core.Licensing.CorrespondingSourceOffer` + `LanScreenShare.Desktop.AboutLicenseWindow`.
