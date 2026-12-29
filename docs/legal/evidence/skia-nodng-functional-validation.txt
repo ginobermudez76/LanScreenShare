@@ -1,0 +1,25 @@
+=== SkiaNoDngValidator (SkiaSharp 4.152.1 + Avalonia 12.0.2 + LanScreenShare.Media/Desktop) ===
+[1/7] Preloading custom DNG-free libSkiaSharp.dll from: C:\Users\Gino\AppData\Local\Temp\skia-nodng\skia\out\windows\x64\libSkiaSharp.dll
+      Expected SHA-256: 21E9A76127B72D288D2C061FC0C775DD93CB54BA1C07D323325D28BEF73E041A
+      Loaded Module: C:\Users\Gino\AppData\Local\Temp\skia-nodng\skia\out\windows\x64\libSkiaSharp.dll
+      Loaded SHA-256: 21E9A76127B72D288D2C061FC0C775DD93CB54BA1C07D323325D28BEF73E041A
+[2/7] Validating LanScreenShare.Media capture BGRA scaling + JPEG encode/decode...
+[3/7] Validating LanScreenShare.Media CursorSpriteRenderer compositing (alpha + XOR blend)...
+      JPEG round-trip OK: 15217 bytes -> 1280x720
+[4/7] Validating PNG and WebP encode/decode parity...
+      PNG (78694 B) & WebP (8266 B) round-trip OK.
+[5/7] Validating Avalonia 12.0.2 Skia platform, Inter typography, and WriteableBitmap UI render...
+      Avalonia offscreen UI + Inter text + JPEG/BGRA images rendered OK (33843 bytes PNG).
+[6/7] Validating Windows DirectWrite SKFontManager and SKPathops...
+      SKFontManager (Segoe UI) + SKPathOp OK (bounds: {Left=2,203125,Top=6,234375,Width=164,22656,Height=18,046875}).
+[7/7] Validating controlled rejection of DNG/TIFF-RAW header...
+      DNG/RAW input cleanly rejected (SKCodec.Create == null, Avalonia threw managed exception, 0 crashes).
+ALL 7 FUNCTIONAL & ABI RUNTIME CHECKS PASSED.
+
+=== Isolated Staging win-x64 VSTest (LanScreenShare.Tests.dll) ===
+Versión 17.14.1 (x64) de VSTest
+
+Iniciando la ejecución de pruebas, espere...
+1 archivos de prueba en total coincidieron con el patrón especificado.
+
+Correctas! - Con error:     0, Superado:   261, Omitido:     0, Total:   261, Duración: 9 s - LanScreenShare.Tests.dll (net9.0)

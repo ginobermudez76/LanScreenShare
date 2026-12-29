@@ -1,0 +1,3 @@
+dng_negative::DefloatStage2
+.?AVdng_host@@
+.?AVdng_negative@@

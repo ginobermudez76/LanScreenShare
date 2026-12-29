@@ -1,0 +1,11 @@
+Official DLL: SkiaSharp.NativeAssets.Win32 4.152.1 (win-x64)
+Official Size: 13411640 bytes
+Official SHA256: 3DEEAA66897FB0C4EBDA7D85044702B05B7FBFB380DF9BA86DACB82DF2171D3D
+Custom No-DNG Size: 10158080 bytes (-3253560 bytes / -24.26%)
+Custom No-DNG SHA256: 21E9A76127B72D288D2C061FC0C775DD93CB54BA1C07D323325D28BEF73E041A
+Official Exported Symbols: 990
+Custom Exported Symbols: 990
+Missing Symbols in Custom: 0
+Added Symbols in Custom: 0
+Ninja Input Files Inspected: 3019
+DNG/PIEX/SkRaw Entries in Ninja Inputs: 0

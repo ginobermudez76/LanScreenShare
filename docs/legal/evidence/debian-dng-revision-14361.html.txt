@@ -1,0 +1,613 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2//EN">
+<HTML>
+ <HEAD>
+   <TITLE> rev 14361 - in kde-extras/kipi-plugins: branches trunk/debian	trunk/debian/patches
+   </TITLE>
+   <LINK REL="Index" HREF="index.html" >
+   <LINK REL="made" HREF="mailto:pkg-kde-commits%40lists.alioth.debian.org?Subject=Re%3A%20rev%2014361%20-%20in%20kde-extras/kipi-plugins%3A%20branches%20trunk/debian%0A%09trunk/debian/patches&In-Reply-To=%3CE1LsSMc-0001XG-8C%40alioth.debian.org%3E">
+   <META NAME="robots" CONTENT="index,nofollow">
+   <META http-equiv="Content-Type" content="text/html; charset=us-ascii">
+   <LINK REL="Previous"  HREF="014170.html">
+   <LINK REL="Next"  HREF="014172.html">
+ </HEAD>
+ <BODY BGCOLOR="#ffffff">
+   <H1>rev 14361 - in kde-extras/kipi-plugins: branches trunk/debian	trunk/debian/patches</H1>
+    <B>Mark Purcell</B> 
+    <A HREF="mailto:pkg-kde-commits%40lists.alioth.debian.org?Subject=Re%3A%20rev%2014361%20-%20in%20kde-extras/kipi-plugins%3A%20branches%20trunk/debian%0A%09trunk/debian/patches&In-Reply-To=%3CE1LsSMc-0001XG-8C%40alioth.debian.org%3E"
+       TITLE="rev 14361 - in kde-extras/kipi-plugins: branches trunk/debian	trunk/debian/patches">msp at alioth.debian.org
+       </A><BR>
+    <I>Sat Apr 11 01:50:34 UTC 2009</I>
+    <P><UL>
+        <LI>Previous message: <A HREF="014170.html">rev 14360 - in kde-extras/digikam: branches trunk/debian
+</A></li>
+        <LI>Next message: <A HREF="014172.html">rev 14362 - in kde-extras/icemon/trunk/debian: . patches
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#14171">[ date ]</a>
+              <a href="thread.html#14171">[ thread ]</a>
+              <a href="subject.html#14171">[ subject ]</a>
+              <a href="author.html#14171">[ author ]</a>
+         </LI>
+       </UL>
+    <HR>  
+<!--beginarticle-->
+<PRE>Author: msp
+Date: 2009-04-11 01:50:34 +0000 (Sat, 11 Apr 2009)
+New Revision: 14361
+
+Removed:
+   kde-extras/kipi-plugins/branches/kde4/
+   kde-extras/kipi-plugins/trunk/debian/TODO
+   kde-extras/kipi-plugins/trunk/debian/kipi-plugins-doc.install
+   kde-extras/kipi-plugins/trunk/debian/kipi-plugins.manpages
+   kde-extras/kipi-plugins/trunk/debian/patches/10_use-icedove-instead-of-thunderbird.diff
+   kde-extras/kipi-plugins/trunk/debian/patches/20_420mpeg2.diff
+   kde-extras/kipi-plugins/trunk/debian/patches/30_kipi_libgpod7.diff
+   kde-extras/kipi-plugins/trunk/debian/patches/50_images2mpg_default_bin_folder.diff
+Modified:
+   kde-extras/kipi-plugins/trunk/debian/changelog
+   kde-extras/kipi-plugins/trunk/debian/compat
+   kde-extras/kipi-plugins/trunk/debian/control
+   kde-extras/kipi-plugins/trunk/debian/copyright
+   kde-extras/kipi-plugins/trunk/debian/kipi-plugins.install
+   kde-extras/kipi-plugins/trunk/debian/rules
+   kde-extras/kipi-plugins/trunk/debian/watch
+Log:
+Merge branches/kde4 changes r12488:14359 into trunk
+
+Modified: kde-extras/kipi-plugins/trunk/debian/changelog
+===================================================================
+--- kde-extras/kipi-plugins/trunk/debian/changelog	2009-04-11 01:36:25 UTC (rev 14360)
++++ kde-extras/kipi-plugins/trunk/debian/changelog	2009-04-11 01:50:34 UTC (rev 14361)
+@@ -1,3 +1,35 @@
++kipi-plugins (0.2.0-3) UNRELEASED; urgency=low
++
++  * NOT RELEASED YET
++
++ -- Mark Purcell &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">msp at debian.org</A>&gt;  Thu, 09 Apr 2009 23:03:14 +1000
++
++kipi-plugins (0.2.0-2) unstable; urgency=low
++
++  [ Luka Renko ]
++  * debian/copyright: add Adobe DNG SDK license, update Authors
++  * debian/control: update plugin description, update Suggests
++
++  [ Mark Purcell ]
++  * Upload to unstable (KDE4 is here ;-)
++
++ -- Mark Purcell &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">msp at debian.org</A>&gt;  Thu, 09 Apr 2009 19:53:52 +1000
++
++kipi-plugins (0.2.0-1) experimental; urgency=low
++
++  * New upstream release
++    - Fixes &quot;kipi-plugins 0.2.0~rc2-1 for KDE4 on amd64&quot; (Closes: #518765)
++  * Build-Depends: libgpod-dev
++
++ -- Mark Purcell &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">msp at debian.org</A>&gt;  Tue, 17 Mar 2009 22:30:53 +1100
++
++kipi-plugins (0.2.0~rc2-1) experimental; urgency=low
++
++  * New upstream release
++    - rc version upload to experimental
++
++ -- Mark Purcell &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">msp at debian.org</A>&gt;  Sun, 15 Feb 2009 11:04:47 +1100
++
+ kipi-plugins (0.1.7-3) unstable; urgency=low
+ 
+   * Fix &quot;Doesn't build with libgpod/0.7.0&quot; (Closes: #518838)
+@@ -21,6 +53,27 @@
+ 
+  -- Mark Purcell &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">msp at debian.org</A>&gt;  Mon, 02 Feb 2009 21:37:06 +1100
+ 
++kipi-plugins (0.2.0~rc1-1) experimental; urgency=low
++
++  [ Mark Purcell ]
++  * New upstream release (KDE4.2)
++    - Fixes &quot;kipi-plugins missing from kde4 (experimental)&quot; &lt;explain what
++    you changed and why&gt; (Closes: #491746)
++    - debian/kipi-plugins.install changes
++    - remove package kipi-plugins-doc - missing upstream
++    - remove debian/kipi-plugins.manpages
++    - Update Build-Depends to KDE4.2 libs
++  * Update Description to list current plugins
++  * Add {misc:Depends}
++  * Build-Depends: libcv-dev
++
++  [ Modestas Vainius ]
++  * Add libsane-dev, libpng-dev, libxrandr-dev, libexpat1-dev to
++    Build-Depends.
++  * Add 01_fix_ipodexport_linkage.diff patch to make Ipodexport build.
++
++ -- Mark Purcell &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">msp at debian.org</A>&gt;  Thu, 29 Jan 2009 19:58:22 +1100
++
+ kipi-plugins (0.1.6-1) experimental; urgency=low
+ 
+   * New upstream release for KDE3
+
+Modified: kde-extras/kipi-plugins/trunk/debian/compat
+===================================================================
+--- kde-extras/kipi-plugins/trunk/debian/compat	2009-04-11 01:36:25 UTC (rev 14360)
++++ kde-extras/kipi-plugins/trunk/debian/compat	2009-04-11 01:50:34 UTC (rev 14361)
+@@ -1 +1 @@
+-5
++7
+
+Modified: kde-extras/kipi-plugins/trunk/debian/control
+===================================================================
+--- kde-extras/kipi-plugins/trunk/debian/control	2009-04-11 01:36:25 UTC (rev 14360)
++++ kde-extras/kipi-plugins/trunk/debian/control	2009-04-11 01:50:34 UTC (rev 14361)
+@@ -3,21 +3,28 @@
+ Priority: optional
+ Maintainer: Debian KDE Extras Team &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">pkg-kde-extras at lists.alioth.debian.org</A>&gt;
+ Uploaders: Mark Purcell &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">msp at debian.org</A>&gt;, Achim Bohnet &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">ach at mpe.mpg.de</A>&gt;, Fathi Boudra &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">fabo at debian.org</A>&gt;
+-Build-Depends: cdbs, debhelper (&gt;= 5), pkg-config, kdelibs4-dev,
+- libexiv2-dev (&gt;= 0.16), libgphoto2-2-dev, libgpod-dev (&gt;= 0.7.0),
+- libkcal2-dev, libkdcraw-dev (&gt;= 0.1.4), libkexiv2-dev (&gt;= 0.1.6),
+- libkipi0-dev (&gt;= 0.1.5), libltdl3-dev, libtiff4-dev, libxslt1-dev
++Build-Depends: cdbs, debhelper (&gt;= 7), pkg-config,
++ libgphoto2-2-dev,
++ kdelibs5-dev,
++ kdepimlibs5-dev,
++ libkipi6-dev, libkexiv2-7-dev, libkdcraw7-dev,
++ libexiv2-dev,
++ libltdl3-dev, libpng-dev, libtiff4-dev, libxslt1-dev,
++ libcv-dev,
++ libxrandr-dev, libexpat1-dev,
++ libgpod-dev,
++ libsane-dev, libksane-dev (&gt;= 4:4.1.85), libqt4-opengl-dev
+ Standards-Version: 3.8.0
+ Homepage: <A HREF="http://www.kipi-plugins.org/">http://www.kipi-plugins.org/</A>
+-Vcs-Browser: <A HREF="http://svn.debian.org/wsvn/pkg-kde/kde-extras/kipi-plugins/trunk/?op=log">http://svn.debian.org/wsvn/pkg-kde/kde-extras/kipi-plugins/trunk/?op=log</A>
+-Vcs-Svn: <A HREF="svn://svn.debian.org/pkg-kde/kde-extras/kipi-plugins/trunk/">svn://svn.debian.org/pkg-kde/kde-extras/kipi-plugins/trunk/</A>
++Vcs-Browser: <A HREF="http://svn.debian.org/wsvn/pkg-kde/kde-extras/kipi-plugins/branches/kde4/?op=log">http://svn.debian.org/wsvn/pkg-kde/kde-extras/kipi-plugins/branches/kde4/?op=log</A>
++Vcs-Svn: <A HREF="svn://svn.debian.org/pkg-kde/kde-extras/kipi-plugins/branches/kde4">svn://svn.debian.org/pkg-kde/kde-extras/kipi-plugins/branches/kde4</A>
+ 
+ Package: kipi-plugins
+ Replaces: digikamplugins
+ Architecture: any
+ Depends: ${shlibs:Depends}, ${misc:Depends}
+-Recommends: graphicsmagick-imagemagick-compat (&gt;=1.1.7) | imagemagick (&gt;=5.4.8), kdeprint, konqueror
+-Suggests: gallery, gimp, k3b, kipi-plugins-doc, kmail, kooka, mpg123, vorbis-tools, sane-utils
++Recommends: graphicsmagick-imagemagick-compat (&gt;=1.1.7) | imagemagick (&gt;=5.4.8), konqueror
++Suggests: gallery, gimp, kmail, vorbis-tools
+ Enhances: digikam, gwenview, kphotoalbum, showimg
+ Description: image manipulation/handling plugins for KIPI aware programs
+  KIPI plugins (KDE Image Plugin Interface) is an effort to develop a
+@@ -25,65 +32,46 @@
+  KimDaBa), Showimg and Gwenview.
+  Its aim is to share image plugins among graphic applications.
+  .
+- Plugins available are:
++ Current plugins ported to Qt4/KDE4:
+  .
+-  RawConverter:        Raw image converter for digital cameras
+-  SlideShow:           Slideshow with effects ripped out from kslideshow
+-                       and 3D effects using OpenGL
+-  MpegEncoder:         Create an MPEG slideshow from your images
+-  PrintWizard:         A wizard to print images in various format
+-  JpegLossLess:        Batch process your JPEG images without losing meta
+-                       information and compression
+-  CdArchiving:         Archive your albums on CD or DVD using K3b
+-  ScanImages:          Scanner management using Kooka
+-  ScreenshotImages:    Snap screen based on KSnapshot and adapted to Kipi
+-  Calendar:            Sreate calendars with images
+-  SendImages:          Send images by email, allowing resizing
+-                       and recompressing before sending
+-  RenameImages:        Batch image renamer
+-  ConvertImages:       Batch image converter
+-  BorderImages:        Add border to your images in batch
+-  FilterImages:        Batch image enhancer using digital filters
+-  ColorImages:         Batch image color enhancer
+-  EffectImages:        Batch image transformation effects
+-  ResizeImages:        Batch image resizer
+-  RecompressImages:    Batch image recompressor
+-  FindDuplicateImages: Find duplicate images in albums
+-  TimeAdjust:          Adjust image file time and date
+-  WallPaper:           Set your image as wallpaper
+-  FindImages:          Search images in albums
+-  GalleryExport:       Interface for export images collections to remote
+-                       Gallery (and Gallery 2) servers
+-  FlickrExport:        Export images to a remote Flickr web service
+-  HTMLGallery:         Export images to HTML
+-  SimpleviewerExport:  Export images in a nice flash movie
+-  GPSSync:             Geolocalize pictures
+-  MetadataEdit:        Edit EXIF and IPTC pictures metadata
+-  IpodExport:          Export images to an ipod device
+-  PicasaWebExport:     Export pictures to Picasa web service
++  AcquireImages      : acquire images using flat scanner
++  AdvancedSlideShow  : Slide images with 2D and 3D effects using OpenGL
++  Calendar           : create calendars
++  DngConverter       : convert Raw Image to Digital NeGative
++  Facebook           : import/export images to a remote Facebook web service 
++  FlashExport        : export images to Flash using SimpleViewer
++  FlickrExport       : export images to a remote Flickr/23hq web service 
++  GalleryExport      : export images to a remote Gallery 
++  GPSSync            : geolocalize pictures
++  HTMLExport         : export images collections into a static XHTML
++  ImageViewer        : preview images using OpenGL
++  JpegLossLess       : rotate/flip images without losing quality
++  MetadataEdit       : edit EXIF, IPTC and XMP metadata
++  PicasaWebExport    : export images to a remote Picasa web service
++  PrintImages        : print images in various format
++  RawConverter       : convert Raw Image to JPEG/PNG/TIFF
++  RemoveRedEyes      : remove red eyes on image automatically
++  SendImages         : send images by e-mail
++  Smug               : import/export images to a remote SmugMug web service 
++  TimeAdjust         : adjust date and time
+  .
+- Documentation of the plugins is available in the package kipi-plugins-doc.
++ Porting under progress to Qt4/KDE4:
++ .
++  BatchProcess       : batch process images (convert, resize, rename, etc)
++  IpodExport         : export pictures to an Ipod device
++  WallPaper          : set image as background on your desktop
++ .
++ Not yet ported to Qt4/KDE4:
++ .
++  CDArchiving        : archive your image collections to a CD or DVD
++  MpegEncoder        : create an MPEG slideshow with a set of images
+ 
+ Package: kipi-plugins-doc
+ Architecture: all
+ Section: doc
+-Depends: khelpcenter, ${misc:Depends}
++Depends: ${misc:Depends}
++Recommends: khelpcenter4
+ Suggests: kipi-plugins
+-Replaces: kipi-plugins (&lt;= 0.1.3-2)
+-Description: kipi-plugins documentation
+- KIPI plugins (KDE Image Plugin Interface) is an effort to develop a
+- common plugin structure for Digikam, KPhotoAlbum (formerly known as
+- KimDaBa), Showimg and Gwenview.
+- Its aim is to share image plugins among graphic applications.
+- .
+- Kipi-plugins-doc contains the handbooks for the following languages:
+- .
+-  de     - German
+-  en     - English
+-  es     - Spanish
+-  et     - Estonian
+-  it     - Italien
+-  nl     - Dutch
+-  pt(BR) - Brazilian
+-  sv     - Swedish
++Description: kipi-plugins documentation - transition package
++ This is an empty transition package while upstream rewrite the documentation.
+ 
+
+Modified: kde-extras/kipi-plugins/trunk/debian/copyright
+===================================================================
+--- kde-extras/kipi-plugins/trunk/debian/copyright	2009-04-11 01:36:25 UTC (rev 14360)
++++ kde-extras/kipi-plugins/trunk/debian/copyright	2009-04-11 01:50:34 UTC (rev 14361)
+@@ -7,20 +7,23 @@
+ 
+     MAIN DEVELOPERS:
+ 
+-     Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at kdemail.net</A>&gt;
++     Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at gmail.com</A>&gt;
+      Marcel Wiesweg &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">marcel.wiesweg at gmx.de</A>&gt;
+      Vardhman Jain &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">vardhman at gmail.com</A>&gt;
+      Colin Guthrie &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">kde at colin.guthr.ie</A>&gt;
+      Aurelien Gateau &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">aurelien.gateau at free.fr</A>&gt;
+      Valerio Fuoglio &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">valerio.fuoglio at gmail.com</A>&gt;
+      Angelo Naselli &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">anaselli at linux.it</A>&gt;
+-     Seb Ruiz &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">me at sebruiz.net</A>&gt;
+-     Jesper K. Pedersen &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">blackie at kde.org</A>&gt;
++     Kare Sars &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">kare.sars at kolumbus.fi</A>&gt;
++     Andrea Diamantini &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">adjam7 at gmail.com</A>&gt;
++     Andi Clemens &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">andi.clemens at gmx.net</A>&gt;
++     Patrick Spendrin &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">patrick_spendrin at gmx.de</A>&gt;
+ 
+     CONTRIBUTORS:
+ 
+      Gerhard Kulzer &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">gerhard at kulzer.net</A>&gt;
+      Orgad Shaneh &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">orgads at gmail.com</A>&gt;
++     Seb Ruiz &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">me at sebruiz.net</A>&gt;
+      Achim Bohnet &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">ach at mpe.mpg.de</A>&gt;
+      Michael H&#246;chstetter &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">michae.hoechstetter at gmx.de</A>&gt;
+      Joern Ahrens &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">joern.ahrens at kdemail.net</A>&gt;
+@@ -28,6 +31,8 @@
+      Beth Marmorstein &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">purplegamba at cox.net</A>&gt;
+      Tudor Calin &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">tudor at 1xtech.com</A>&gt;
+      Robert Marmorstein &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">rmmarm at sdf.lonestar.org</A>&gt;
++     Jesper K. Pedersen &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">blackie at kde.org</A>&gt;
++     Luka Renko &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">lure at kubuntu.org</A>&gt;
+      Owen Hirst &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">n8rider at sbcglobal.net</A>&gt;
+      Richard Groult &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">Richard.Groult at jalix.org</A>&gt;
+      Todd Shoemaker &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">todd at theshoemakers.net</A>&gt;
+@@ -36,44 +41,55 @@
+      St&#233;phane Pontier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">shadow.walker at free.fr</A>&gt;
+      Lukas Tinkl &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">lukas at kde.org</A>&gt;
+      Andreas Schlapbach &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">schlpbch at iam.unibe.ch</A>&gt;
++     Stephan Stapel &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">stephan.stapel at web.de</A>&gt;
++     Stephane Pontier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">shadow.walker at free.fr</A>&gt;
++     Dave Grossman &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">dgrossman at cdr.stanford.edu</A>&gt;
++     Enrico Ros &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">eros.kde at email.it</A>&gt;
++     David Faure &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">faure at kde.org</A>&gt;
++     Laurent Montel &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">montel at kde.org</A>&gt;
++     Aaron J. Seigo &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">aseigo at kde.org</A>&gt;
+      Marti Maria
+      Richard J. Moore
+      Matthias Ettrich
+-     Aaron J. Seigo
++     Free Software Foundation, Inc.
++     Adobe Systems, Inc.
+ 
+      FORMER MAINTAINER:
+ 
+       Renchi Raju &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">renchi at pooh.tam.uiuc.edu</A>&gt;
+       Tom Albers &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">tomalbers at kde.nl</A>&gt;
+       Ralf Hoelzer &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">kde at ralfhoelzer.com</A>&gt;
++      Joern Ahrens &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">joern.ahrens at kdemail.net</A>&gt;
+ 
++
+      PLUGINS MAINTAINERS:
+ 
+       Acquire Images: Jesper K. Pedersen &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">blackie at kde.org</A>&gt;
++      Advanced Slideshow: Valerio Fuoglio &lt;valerio.ulteo.com&gt;
+       Batch Process: Aurelien Gateau &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">aurelien.gateau at free.fr</A>&gt;
+       Calendar: Orgad Shaneh &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">orgads at gmail.com</A>&gt;
+-      CD Archiving: Angelo Naselli &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">anaselli at linux.it</A>&gt;
+-      Find Images: Jesper K. Pedersen &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">blackie at kde.org</A>&gt;
+-                   Richard Groult &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">Richard.Groult at jalix.org</A>&gt;
++      Facebook Import/Export: Luka Renko &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">lure at kubuntu.org</A>&gt;
++      Flash Export: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at gmail.com</A>&gt;
+       Flickr Export: Vardhman Jain &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">vardhman at gmail.com</A>&gt;
++                     Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at gmail.com</A>&gt;
+       Gallery Export: Colin Guthrie &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">kde at colin.guthr.ie</A>&gt;
+-      GPSSync: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at kdemail.net</A>&gt;
++                      Andrea Diamantini &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">adjam7 at gmail.com</A>&gt;
++      GPSSync: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at gmail.com</A>&gt;
+       HTML Export: Aurelien Gateau &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">aurelien.gateau at free.fr</A>&gt;
+       Image Viewer: Markus Leuthold &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">kusi at forum.titlis.org</A>&gt;
+       IPod Export: Seb Ruiz &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">me at sebruiz.net</A>&gt;
+-      Jpeglossless: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at kdemail.net</A>&gt;
+-      Kamera Klient: Aurelien Gateau &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">aurelien.gateau at free.fr</A>&gt;
+-                     Michael J. Gruber &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">michaeljgruber+kphotoalbum at fastmail.fm</A>&gt;
+-      MetadataEdit: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at kdemail.net</A>&gt;
+-      MPEG Encoder: Angelo Naselli &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">anaselli at linux.it</A>&gt;
+-                    Valerio Fuoglio &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">valerio.fuoglio at gmail</A> com&gt;
++      Jpeglossless: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at gmail.com</A>&gt;
++                    Marcel Wiesweg &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">marcel.wiesweg at gmx.de</A>&gt;
++      MetadataEdit: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at gmail.com</A>&gt;
+       Picasa Web Export: Vardhman Jain &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">vardhman at gmail.com</A>&gt;
+-      Print Wizard: Angelo Naselli &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">anaselli at linux.it</A>&gt;
+-      RAW Converter: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at kdemail.net</A>&gt;
++                         Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at gmail.com</A>&gt;
++      Print Images: Angelo Naselli &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">anaselli at linux.it</A>&gt;
++      RAW Converter: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at gmail.com</A>&gt;
++                     Marcel Wiesweg &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">marcel.wiesweg at gmx.de</A>&gt;
++      RemoveRedEyes: Andi Clemens &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">andi.clemens at gmx.net</A>&gt;
+       Sendimages: Michael H&#246;chstetter &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">michael.hoechstetter at gmx.de</A>&gt;
+-      Simpleviewer Export: Joern Ahrens &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">joern.ahrens at kdemail.net</A>&gt;
+-      Slideshow: Valerio Fuoglio &lt;valerio.ulteo.com&gt;
+-      Time Adjust: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at kdemail.net</A>&gt;
++      Smug Import/Export: Luka Renko &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">lure at kubuntu.org</A>&gt;
++      Time Adjust: Gilles Caulier &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">caulier.gilles at gmail.com</A>&gt;
+       Wallpaper: Jesper K. Pedersen &lt;<A HREF="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">blackie at kde.org</A>&gt;
+ 
+ Documentation:
+@@ -85,11 +101,11 @@
+ 
+ The plugins use the GPL:
+ 
+-    acquireimage, batchprocessimages, calendar, cdarching,
+-    findimages, helloworld, gpssync, ipodexport, jpeglossless, galleryexport
+-    kameraimage, metadataedit, mpegencoder, printwizard, rawconverter,
+-    sendimages, simpleviewer, slideshow, timeadjust, flickrexport,
+-    ipodexport, gpssync, metadata, wallpaper and picasawebexport.
++    acquireimage, advancedslideshow, batchprocessimages, calendar, 
++    dngconverter, facebook, flashexport, flickrexport, galeryexport, 
++    gpssync, htmlexport, imageviewer, ipodexport, jpeglossless, 
++    metadataedit, picasawebexport, printimages, rawconverter, 
++    removeredeyes, sendimages, smug, timeadjust and wallpaper.
+ 
+ For GPL two variants are used one with and one without the 3rd paragraph:
+ 
+@@ -255,6 +271,135 @@
+ 
+     [...]
+ 
++
++dngconverter plugin includes DNG SDK from Adobe which is located in
++kipi-plugins/dngconverter/dngwriter/extra/dng_sdk
++
++DNG SDK license is a non-copyleft free software license, compatible 
++with the GNU GPL.
++
++The documentation clauses are non-free but no relevant documentation
++is included.
++
++It was downloaded from 
++<A HREF="http://www.adobe.com/support/downloads/dng/dng_sdk_eula_win.html">http://www.adobe.com/support/downloads/dng/dng_sdk_eula_win.html</A>
++
++-----
++
++DNG SDK License Agreement
++
++NOTICE TO USER:
++
++ Adobe Systems Incorporated provides the Software and Documentation
++ for use under the terms of this Agreement. Any download,
++ installation, use, reproduction, modification or distribution of the
++ Software or Documentation, or any derivatives or portions thereof,
++ constitutes your acceptance of this Agreement.
++
++ As used in this Agreement, &quot;Adobe&quot; means Adobe Systems
++ Incorporated. &quot;Software&quot; means the software code, in any format,
++ including sample code and source code, accompanying this
++ Agreement. &quot;Documentation&quot; means the documents, specifications and
++ all other items accompanying this Agreement other than the Software.
++
++1. LICENSE GRANT
++
++ Software License.  Subject to the restrictions below and other terms
++ of this Agreement, Adobe hereby grants you a non-exclusive,
++ worldwide, royalty free license to use, reproduce, prepare derivative
++ works from, publicly display, publicly perform, distribute and
++ sublicense the Software for any purpose.
++
++ Document License.  Subject to the terms of this Agreement, Adobe
++ hereby grants you a non-exclusive, worldwide, royalty free license to
++ make a limited number of copies of the Documentation for your
++ development purposes and to publicly display, publicly perform and
++ distribute such copies.  You may not modify the Documentation.
++
++2. RESTRICTIONS AND OWNERSHIP
++
++ You will not remove any copyright or other notice included in the Software or Documentation and you will include such notices in any copies of the Software that you distribute in human-readable format. 
++
++ You will not copy, use, display, modify or distribute the Software or
++ Documentation in any manner not permitted by this Agreement. No title
++ to the intellectual property in the Software or Documentation is
++ transferred to you under the terms of this Agreement. You do not
++ acquire any rights to the Software or the Documentation except as
++ expressly set forth in this Agreement. All rights not granted are
++ reserved by Adobe.
++
++3. DISCLAIMER OF WARRANTY
++
++ ADOBE PROVIDES THE SOFTWARE AND DOCUMENTATION ONLY ON AN &quot;AS IS&quot;
++ BASIS WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR
++ IMPLIED, INCLUDING WITHOUT LIMITATION ANY WARRANTIES OR CONDITIONS OF
++ TITLE, NON-INFRINGEMENT, MERCHANTABILITY OR FITNESS FOR A PARTICULAR
++ PURPOSE. ADOBE MAKES NO WARRANTY THAT THE SOFTWARE OR DOCUMENTATION
++ WILL BE ERROR-FREE. To the extent permissible, any warranties that
++ are not and cannot be excluded by the foregoing are limited to ninety
++ (90) days.
++
++4. LIMITATION OF LIABILITY
++
++ ADOBE AND ITS SUPPLIERS SHALL NOT BE LIABLE FOR LOSS OR DAMAGE
++ ARISING OUT OF THIS AGREEMENT OR FROM THE USE OF THE SOFTWARE OR
++ DOCUMENTATION. IN NO EVENT WILL ADOBE BE LIABLE TO YOU OR ANY THIRD
++ PARTY FOR ANY DIRECT, INDIRECT, CONSEQUENTIAL, INCIDENTAL, OR SPECIAL
++ DAMAGES INCLUDING LOST PROFITS, LOST SAVINGS, COSTS, FEES, OR
++ EXPENSES OF ANY KIND ARISING OUT OF ANY PROVISION OF THIS AGREEMENT
++ OR THE USE OR THE INABILITY TO USE THE SOFTWARE OR DOCUMENTATION,
++ HOWEVER CAUSED AND UNDER ANY THEORY OF LIABILITY, WHETHER IN
++ CONTRACT, STRICT LIABILITY OR TORT (INCLUDING NEGLIGENCE OR
++ OTHERWISE), EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
++ DAMAGES. ADOBE'S AGGREGATE LIABILITY AND THAT OF ITS SUPPLIERS UNDER
++ OR IN CONNECTION WITH THIS AGREEMENT SHALL BE LIMITED TO THE AMOUNT
++ PAID BY YOU FOR THE SOFTWARE AND DOCUMENTATION.
++
++5. INDEMNIFICATION
++
++ If you choose to distribute the Software in a commercial product, you
++ do so with the understanding that you agree to defend, indemnify and
++ hold harmless Adobe against any losses, damages and costs arising
++ from the claims, lawsuits or other legal actions arising out of such
++ distribution.
++
++6. TRADEMARK USAGE
++
++ Adobe and the DNG logo are the trademarks or registered trademarks of
++ Adobe Systems Incorporated in the United States and other
++ countries. Such trademarks may not be used to endorse or promote any
++ product unless expressly permitted under separate agreement with
++ Adobe. For information on how to license the DNG logo please go to
++ www.adobe.com.
++
++7. TERM
++
++ Your rights under this Agreement shall terminate if you fail to
++ comply with any of the material terms or conditions of this
++ Agreement. If all your rights under this Agreement terminate, you
++ will immediately cease use and distribution of the Software and
++ Documentation.
++
++8. GOVERNING LAW AND JURISDICTION. 
++
++ This Agreement is governed by the statutes and laws of the State of
++ California, without regard to the conflicts of law principles
++ thereof. The federal and state courts located in Santa Clara County,
++ California, USA, will have non-exclusive jurisdiction over any
++ dispute arising out of this Agreement.
++
++9. GENERAL
++
++ This Agreement supersedes any prior agreement, oral or written,
++ between Adobe and you with respect to the licensing to you of the
++ Software and Documentation. No variation of the terms of this
++ Agreement will be enforceable against Adobe unless Adobe gives its
++ express consent in writing signed by an authorized signatory of
++ Adobe. If any part of this Agreement is found void and unenforceable,
++ it will not affect the validity of the balance of the Agreement,
++ which shall remain valid and enforceable according to its terms.
++
++
+ The documentations provided with kipi-plugins is distributed under
+ the GNU Free Documentation License (FDL). They are considered free with
+ regards to the Debian Free Software Guidelines (DFSG) because they don't
+
+Modified: kde-extras/kipi-plugins/trunk/debian/kipi-plugins.install
+===================================================================
+--- kde-extras/kipi-plugins/trunk/debian/kipi-plugins.install	2009-04-11 01:36:25 UTC (rev 14360)
++++ kde-extras/kipi-plugins/trunk/debian/kipi-plugins.install	2009-04-11 01:50:34 UTC (rev 14361)
+@@ -1,7 +1 @@
+-debian/tmp/usr/share/services/kipiplugin*
+-debian/tmp/usr/share/apps/kipi*
+-debian/tmp/usr/share/config.kcfg/htmlexportconfig.kcfg
+-debian/tmp/usr/share/locale/*
+-debian/tmp/usr/lib/kde3/kipiplugin*
+-debian/tmp/usr/lib/libkipiplugins.*
+-debian/tmp/usr/bin/*
++usr
+
+Modified: kde-extras/kipi-plugins/trunk/debian/rules
+===================================================================
+--- kde-extras/kipi-plugins/trunk/debian/rules	2009-04-11 01:36:25 UTC (rev 14360)
++++ kde-extras/kipi-plugins/trunk/debian/rules	2009-04-11 01:50:34 UTC (rev 14361)
+@@ -1,11 +1,8 @@
+ #!/usr/bin/make -f
+ 
+-
+ include /usr/share/cdbs/1/rules/debhelper.mk
+-include /usr/share/cdbs/1/class/kde.mk
++include /usr/share/cdbs/1/class/cmake.mk
+ include /usr/share/cdbs/1/rules/simple-patchsys.mk
+-include /usr/share/cdbs/1/rules/utils.mk
+-
+ -include /usr/share/gnome-pkg-tools/1/rules/sf-get-source.mk
+ 
+ SF_PROJECT = kipi
+
+Modified: kde-extras/kipi-plugins/trunk/debian/watch
+===================================================================
+--- kde-extras/kipi-plugins/trunk/debian/watch	2009-04-11 01:36:25 UTC (rev 14360)
++++ kde-extras/kipi-plugins/trunk/debian/watch	2009-04-11 01:50:34 UTC (rev 14361)
+@@ -1,5 +1,7 @@
+ # See uscan(1) for format
+ version=3
+-opts=dversionmangle=s/~/-/ \
++opts=uversionmangle=s/-/~/ \
+   <A HREF="http://sf.net/kipi/kipi-plugins-(0.1.*">http://sf.net/kipi/kipi-plugins-(0.1.*</A>)\.tar\.bz2 debian svn-upgrade
+ 
++opts=uversionmangle=s/-/~/ \
++ <A HREF="http://digikam3rdparty.free.fr/0.10.x-releases/kipi-plugins-(.*">http://digikam3rdparty.free.fr/0.10.x-releases/kipi-plugins-(.*</A>)\.tar\.bz2 debian svn-upgrade
+
+
+</PRE>
+
+
+<!--endarticle-->
+    <HR>
+    <P><UL>
+        <!--threads-->
+	<LI>Previous message: <A HREF="014170.html">rev 14360 - in kde-extras/digikam: branches trunk/debian
+</A></li>
+	<LI>Next message: <A HREF="014172.html">rev 14362 - in kde-extras/icemon/trunk/debian: . patches
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#14171">[ date ]</a>
+              <a href="thread.html#14171">[ thread ]</a>
+              <a href="subject.html#14171">[ subject ]</a>
+              <a href="author.html#14171">[ author ]</a>
+         </LI>
+       </UL>
+
+<hr>
+<a href="http://lists.alioth.debian.org/mailman/listinfo/pkg-kde-commits">More information about the pkg-kde-commits
+mailing list</a><br>
+</body></html>
