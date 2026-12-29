@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version = "1.0.0",
     [bool]$SelfContained = $true,
     [switch]$SkipVddDownload,
@@ -16,6 +16,8 @@ $SecureHostProj = Join-Path $RepoRoot "LanScreenShare.SecureHost\LanScreenShare.
 $IssScript = Join-Path $PSScriptRoot "LanScreenShare.iss"
 $InstallNoDngSkiaScript = Join-Path $RepoRoot "scripts\Install-NoDngSkia.ps1"
 $VerifyNoDngSkiaScript = Join-Path $RepoRoot "scripts\Verify-NoDngSkia.ps1"
+$StageThirdPartyNoticesScript = Join-Path $RepoRoot "scripts\Stage-ThirdPartyNotices.ps1"
+$VerifyThirdPartyNoticesScript = Join-Path $RepoRoot "scripts\Verify-ThirdPartyNotices.ps1"
 
 $VddDriverUrl = "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/25.7.23/VirtualDisplayDriver-x86.Driver.Only.zip"
 $VddDriverSha256 = "E24210692B442B39AF763536330CE78B423F19342B7A7792C26DE3944E418B3A"
@@ -118,6 +120,18 @@ function Install-VerifiedNoDngSkia {
     }
 }
 
+function Stage-VerifiedThirdPartyNotices {
+    Write-Host "[3.7/4] Empaquetando y verificando avisos de terceros (THIRD-PARTY-NOTICES)..." -ForegroundColor Cyan
+    & $StageThirdPartyNoticesScript -TargetDir $StageAppDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "Falló copiado de avisos de terceros en staging."
+    }
+    & $VerifyThirdPartyNoticesScript -TargetDir $StageAppDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "Falló verificación fail-closed de avisos de terceros."
+    }
+}
+
 function Compile-InnoSetupPackage {
     Write-Host "[4/4] Compilando instalador con Inno Setup..." -ForegroundColor Cyan
     $iscc = Find-InnoSetupCompiler
@@ -135,6 +149,7 @@ function Invoke-InstallerBuild {
     Publish-StagedExecutables
     Stage-VirtualDisplayDriverPackage
     Install-VerifiedNoDngSkia
+    Stage-VerifiedThirdPartyNotices
     Compile-InnoSetupPackage
 }
 
