@@ -1,0 +1,106 @@
+name: Build DNG-Free Native libSkiaSharp (win-x64)
+
+on:
+  push:
+    branches:
+      - "main"
+    paths:
+      - "native/skia-nodng/DEPS.nodng"
+      - "native/skia-nodng/win-x64.args.gn"
+      - "native/skia-nodng/expected-exports-4.152.1.txt"
+      - "native/skia-nodng/THIRD-PARTY-NOTICES-SKIA-NODNG.txt"
+      - "native/skia-nodng/Build-SkiaNoDng.ps1"
+      - ".github/workflows/build-skia-nodng.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Immutable GitHub Release tag for the DNG-free Skia bundle"
+        required: false
+        default: "skia-nodng-4.152.1-r1"
+      publish_release:
+        description: "Publish compiled bundle and Corresponding Source archive to GitHub Releases"
+        required: false
+        default: "true"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-skia-nodng-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-win-x64:
+    name: Compile & Audit DNG-Free libSkiaSharp (win-x64)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile, verify ABI/DNG gates, and package Corresponding Source
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || 'skia-nodng-4.152.1-r1' }}
+        run: |
+          ./native/skia-nodng/Build-SkiaNoDng.ps1 `
+            -WorkRoot "C:\skia-nodng-ci" `
+            -OutputDir "native/skia-nodng/dist" `
+            -ReleaseTag $env:RELEASE_TAG
+
+      - name: Upload CI artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: skia-nodng-win-x64-bundle
+          path: native/skia-nodng/dist/*
+          if-no-files-found: error
+
+      - name: Publish immutable GitHub Release with binary bundle and Corresponding Source
+        if: ${{ github.event_name == 'push' || inputs.publish_release != 'false' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'skia-nodng-4.152.1-r1' }}
+        run: |
+          $prov = Get-Content "native/skia-nodng/dist/skia-nodng-provenance.json" | ConvertFrom-Json
+          $zipHash = (Get-FileHash "native/skia-nodng/dist/skia-nodng-win-x64.zip" -Algorithm SHA256).Hash
+          $notes = @(
+            "Automated clean-room Windows x64 build of ``libSkiaSharp.dll`` (SkiaSharp ``$($prov.skiaSharpVersion)``, ``mono/skia@$($prov.skiaCommit)``) compiled **without Adobe DNG SDK or Google PIEX** (``skia_use_dng_sdk=false``, ``skia_use_piex=false``).",
+            "",
+            "### Verification & Provenance",
+            "- **Target RID**: ``win-x64`` (static CRT ``/MT``, Control Flow Guard ``/guard:cf``)",
+            "- **``libSkiaSharp.dll`` SHA-256**: ``$($prov.dllSha256)`` (``$($prov.dllSizeBytes)`` bytes)",
+            "- **``skia-nodng-win-x64.zip`` SHA-256**: ``$zipHash``",
+            "- **Corresponding Source (``$($prov.correspondingSourceFile)``) SHA-256**: ``$($prov.correspondingSourceSha256)``",
+            "- **Exported C ABI Symbols**: ``$($prov.exportedSymbolCount) / 990`` (0 missing, 0 added)",
+            "- **GN Target Closure / Ninja Inputs**: ``$($prov.gnTargetClosureCount)`` targets / ``$($prov.ninjaInputCount)`` inputs (0 DNG/PIEX/SkRaw entries)",
+            "- **CI Run**: $($prov.githubRunUrl)"
+          ) -join "`n"
+
+          $notesFile = Join-Path $env:TEMP "skia-release-notes.md"
+          [System.IO.File]::WriteAllText($notesFile, $notes, [System.Text.UTF8Encoding]::new($false))
+
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = "Continue"
+          gh release view $env:RELEASE_TAG 2>&1 | Out-Null
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevEap
+
+          if ($releaseExists) {
+            gh release upload $env:RELEASE_TAG `
+              "native/skia-nodng/dist/skia-nodng-win-x64.zip" `
+              "native/skia-nodng/dist/skia-nodng-provenance.json" `
+              "native/skia-nodng/dist/$($prov.correspondingSourceFile)" `
+              --clobber
+            gh release edit $env:RELEASE_TAG --notes-file $notesFile
+          } else {
+            gh release create $env:RELEASE_TAG `
+              "native/skia-nodng/dist/skia-nodng-win-x64.zip" `
+              "native/skia-nodng/dist/skia-nodng-provenance.json" `
+              "native/skia-nodng/dist/$($prov.correspondingSourceFile)" `
+              --title "Native libSkiaSharp $($prov.skiaSharpVersion) (win-x64, DNG-Free)" `
+              --notes-file $notesFile
+          }

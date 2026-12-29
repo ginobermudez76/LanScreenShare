@@ -46,8 +46,14 @@ jobs:
       - name: Run Unit Tests with TRX Logger
         run: dotnet test --configuration Release --no-build --logger "trx;LogFileName=test-results.trx"
 
-      - name: Publish Desktop App (Release)
-        run: dotnet publish LanScreenShare.Desktop/LanScreenShare.Desktop.csproj --configuration Release --no-build --output publish/LanScreenShare.Desktop
+      - name: Publish Desktop App (Release, win-x64)
+        run: dotnet publish LanScreenShare.Desktop/LanScreenShare.Desktop.csproj --configuration Release --runtime win-x64 --no-self-contained --output publish/LanScreenShare.Desktop
+
+      - name: Inject and Verify DNG-Free libSkiaSharp.dll
+        shell: pwsh
+        run: |
+          ./scripts/Install-NoDngSkia.ps1 -TargetDir "publish/LanScreenShare.Desktop"
+          ./scripts/Verify-NoDngSkia.ps1 -TargetDir "publish/LanScreenShare.Desktop"
 
       - name: Verify Desktop Executable
         shell: pwsh
