@@ -20,6 +20,12 @@ namespace LanScreenShare.Tests
             Assert.AreEqual(
                 $"https://github.com/ginobermudez76/LanScreenShare/tree/{sha.ToLowerInvariant()}",
                 offer.ApplicationSourceUrl);
+            Assert.AreEqual(
+                "https://www.gnu.org/licenses/agpl-3.0.html",
+                CorrespondingSourceOffer.OfficialLicenseTextUrl);
+            Assert.AreEqual(
+                "https://github.com/ginobermudez76/LanScreenShare/releases/tag/skia-nodng-4.152.1-r1",
+                CorrespondingSourceOffer.NativeSkiaReleaseUrl);
         }
 
         [TestMethod]

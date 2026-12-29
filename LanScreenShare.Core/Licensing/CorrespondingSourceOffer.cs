@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 
 namespace LanScreenShare.Core.Licensing
@@ -7,9 +8,18 @@ namespace LanScreenShare.Core.Licensing
     {
         public const string SpdxLicenseId = "AGPL-3.0-only";
         public const string FullLicenseName = "GNU Affero General Public License v3.0 (AGPL-3.0-only)";
-        public const string CanonicalRepositoryUrl = "https://github.com/ginobermudez76/LanScreenShare";
-        public const string OfficialLicenseTextUrl = "https://www.gnu.org/licenses/agpl-3.0.html";
-        public const string NativeSkiaReleaseUrl = "https://github.com/ginobermudez76/LanScreenShare/releases/tag/skia-nodng-4.152.1-r1";
+        private const string GitHubHost = "github.com";
+        private const string RepositoryPath = "ginobermudez76/LanScreenShare";
+        private const string GnuHost = "www.gnu.org";
+
+        public static string CanonicalRepositoryUrl { get; } =
+            new HttpsEndpoint(GitHubHost, RepositoryPath).ToAbsoluteUrl();
+
+        public static string OfficialLicenseTextUrl { get; } =
+            new HttpsEndpoint(GnuHost, "licenses/agpl-3.0.html").ToAbsoluteUrl();
+
+        public static string NativeSkiaReleaseUrl { get; } =
+            new HttpsEndpoint(GitHubHost, $"{RepositoryPath}/releases/tag/skia-nodng-4.152.1-r1").ToAbsoluteUrl();
 
         public required string DisplayVersion { get; init; }
         public required string SourceRevisionId { get; init; }
@@ -34,96 +44,73 @@ namespace LanScreenShare.Core.Licensing
 
         public static CorrespondingSourceOffer FromInformationalVersion(string? informationalVersion)
         {
-            var trimmed = informationalVersion?.Trim() ?? string.Empty;
-            var (versionPart, revisionPart) = SplitVersionAndMetadata(trimmed);
-            var displayVersion = NormalizeDisplayVersion(versionPart);
-            var revisionId = ExtractHexCommitSha(revisionPart);
-
-            return new CorrespondingSourceOffer
-            {
-                DisplayVersion = displayVersion,
-                SourceRevisionId = revisionId,
-                ApplicationSourceUrl = BuildApplicationSourceUrl(displayVersion, revisionId)
-            };
+            var parsed = VersionTokens.Parse(informationalVersion);
+            return parsed.ToOffer();
         }
 
-        private static (string Version, string Metadata) SplitVersionAndMetadata(string raw)
+        private readonly record struct HttpsEndpoint(string Host, string Path)
         {
-            var plusIndex = raw.IndexOf('+');
-            if (plusIndex < 0)
+            public string ToAbsoluteUrl() =>
+                new UriBuilder(Uri.UriSchemeHttps, Host, -1, Path).Uri.AbsoluteUri.TrimEnd('/');
+        }
+
+        private readonly record struct VersionTokens(string DisplayVersion, string RevisionId)
+        {
+            public static VersionTokens Parse(string? rawInput)
             {
-                return (raw, string.Empty);
+                var trimmed = rawInput?.Trim() ?? string.Empty;
+                var plusIndex = trimmed.IndexOf('+');
+                var versionPart = plusIndex < 0 ? trimmed : trimmed[..plusIndex];
+                var metadataPart = plusIndex < 0 ? string.Empty : trimmed[(plusIndex + 1)..];
+
+                var displayVersion = string.IsNullOrWhiteSpace(versionPart)
+                    ? "1.0.0"
+                    : versionPart.Trim();
+
+                return new VersionTokens(displayVersion, ParseHexRevision(metadataPart));
             }
 
-            return (raw[..plusIndex], raw[(plusIndex + 1)..]);
-        }
-
-        private static string NormalizeDisplayVersion(string versionPart)
-        {
-            if (string.IsNullOrWhiteSpace(versionPart))
-            {
-                return "1.0.0";
-            }
-
-            return versionPart.Trim();
-        }
-
-        private static string ExtractHexCommitSha(string metadata)
-        {
-            if (string.IsNullOrWhiteSpace(metadata))
-            {
-                return string.Empty;
-            }
-
-            var token = ExtractFirstMetadataSegment(metadata.Trim());
-            return IsValidHexRevision(token) ? token.ToLowerInvariant() : string.Empty;
-        }
-
-        private static bool IsValidHexRevision(string token)
-        {
-            if (!IsCommitHashLength(token.Length))
-            {
-                return false;
-            }
-
-            return IsAsciiHex(token);
-        }
-
-        private static bool IsCommitHashLength(int length) =>
-            length >= 7 && length <= 64;
-
-        private static string ExtractFirstMetadataSegment(string metadata)
-        {
-            var dotIndex = metadata.IndexOf('.');
-            return dotIndex < 0 ? metadata : metadata[..dotIndex];
-        }
-
-        private static bool IsAsciiHex(string value)
-        {
-            foreach (var ch in value)
-            {
-                if (!Uri.IsHexDigit(ch))
+            public CorrespondingSourceOffer ToOffer() =>
+                new()
                 {
-                    return false;
+                    DisplayVersion = DisplayVersion,
+                    SourceRevisionId = RevisionId,
+                    ApplicationSourceUrl = ResolveSourceUrl()
+                };
+
+            private string ResolveSourceUrl()
+            {
+                if (!string.IsNullOrEmpty(RevisionId))
+                {
+                    return $"{CanonicalRepositoryUrl}/tree/{RevisionId}";
                 }
+
+                if (DisplayVersion != "0.0.0")
+                {
+                    return $"{CanonicalRepositoryUrl}/releases/tag/v{DisplayVersion}";
+                }
+
+                return CanonicalRepositoryUrl;
             }
 
-            return true;
-        }
-
-        private static string BuildApplicationSourceUrl(string displayVersion, string revisionId)
-        {
-            if (!string.IsNullOrEmpty(revisionId))
+            private static string ParseHexRevision(string metadata)
             {
-                return $"{CanonicalRepositoryUrl}/tree/{revisionId}";
+                if (string.IsNullOrWhiteSpace(metadata))
+                {
+                    return string.Empty;
+                }
+
+                var trimmed = metadata.Trim();
+                var dotIndex = trimmed.IndexOf('.');
+                var candidate = dotIndex < 0 ? trimmed : trimmed[..dotIndex];
+                return IsValidHexCommit(candidate) ? candidate.ToLowerInvariant() : string.Empty;
             }
 
-            if (displayVersion != "0.0.0")
-            {
-                return $"{CanonicalRepositoryUrl}/releases/tag/v{displayVersion}";
-            }
+            private static bool IsValidHexCommit(string candidate) =>
+                IsValidCommitLength(candidate.Length) && candidate.All(Uri.IsHexDigit);
 
-            return CanonicalRepositoryUrl;
+            private static bool IsValidCommitLength(int length) =>
+                length >= 7 && length <= 64;
         }
     }
 }
