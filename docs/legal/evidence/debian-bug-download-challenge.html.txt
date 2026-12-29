@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>One moment, please</title>
+<noscript><meta http-equiv="refresh" content="8"></noscript>
+<style>
+body { font: 1.125rem/1.6 system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1rem; color: #111; background: #fff; }
+small { color: #444; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; }
+@media (prefers-color-scheme: dark) {
+  body { color: #eee; background: #111; }
+  small { color: #bbb; }
+  a { color: #9cf; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>One moment, please</h1>
+<p>This site checks that its visitors are people, so that automated traffic does not overwhelm it.</p>
+<p>Your browser is doing a short calculation to show that it is not an
+automated scraper. You do not need to do anything: this usually takes a
+few seconds, and then the page you asked for loads by itself.</p>
+<p id="status" role="status"></p>
+<noscript><p>JavaScript is turned off, which is fine: instead, this page
+reloads by itself in about 8 seconds and then takes you on. If it does not,
+wait a moment and <a href="">reload this page</a>. Cookies need to be
+enabled.</p></noscript>
+<p><small>If you keep seeing this page, please contact
+debian-admin@lists.debian.org and include the technical details below.</small></p>
+<details>
+<summary>Technical details</summary>
+<pre>Reference: proxy-ca-01/2702903908
+Time: Sun, 20 Dec 2026 07:32:50 GMT
+Site: bugs.debian.org
+Reason for the check: always checked on this site
+Token: no valid token
+Browser check: <span id="jsinfo">not run (JavaScript off?)</span>
+Your IP address: 2800:440:204a:dc00:3157:2aa2:5ffc:9e78
+Your network: 2800:440:204a:dc00::
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Microsoft Windows 10.0.26300; es-EC) PowerShell/7.6.9
+TLS fingerprint (JA3N): fcc54fa6dc5ae1f61346221b10bc8680</pre>
+</details>
+</main>
+<script>
+"use strict";
+(function () {
+  var CHALLENGE = "1797751970.0xbdc948123a8251222b7a2e14ac3d16b51cff98f4d55c7eadee3024e115929cc2";
+  var DIFFICULTY = "000";  // hex prefix of SHA-256(challenge + ";" + nonce), see recv_pow
+  var WAIT = 8;            // seconds, see the noscript refresh above
+  var status = document.getElementById("status");
+  var jsinfo = document.getElementById("jsinfo");
+
+  // Back to the page that was asked for, on this site only.
+  function target() {
+    var params = new URLSearchParams(location.search);
+    var url = params.get("original") || "/";
+    if (!/^\/([^\/\\]|$)/.test(url)) {
+      url = "/";
+    }
+    // Forward the original referer (also when empty: then the Referer
+    // header is dropped), see restore_pow_referer.
+    if (params.has("referer")) {
+      url += (url.indexOf("?") !== -1 ? "&" : "?") +
+        "pow_referer=" + encodeURIComponent(params.get("referer") || "");
+    }
+    return url;
+  }
+
+  // Without a working calculation, the wait path still works.
+  function fallback(why) {
+    jsinfo.textContent = why;
+    status.textContent = "Your browser could not do the calculation. " +
+      "This page reloads by itself in about " + WAIT + " seconds and then takes you on.";
+    setTimeout(function () { location.reload(); }, WAIT * 1000);
+  }
+
+  if (!navigator.cookieEnabled) {
+    jsinfo.textContent = "cookies disabled";
+    status.textContent = "Please enable cookies for this site, then reload this page.";
+    return;
+  }
+  // Cookies blocked for this site only (navigator.cookieEnabled stays true
+  // then, also when an extension drops them): the challenge cookie that
+  // came with this page is missing. Solving would only loop.
+  if (document.cookie.indexOf("pow_challenge=") === -1) {
+    jsinfo.textContent = "cookies blocked for this site";
+    status.textContent = "Your browser does not keep the cookies of this site, so the check " +
+      "cannot finish. Please allow cookies for " + location.hostname + ", then reload this page.";
+    return;
+  }
+  // Solved, but sent back here again and again: the site did not accept
+  // the solution (an IP address that changes between requests, cookies
+  // that get removed). Stop instead of looping, and say so.
+  var LOOPS = 3, LOOP_WINDOW = 60000;  // solutions, milliseconds
+  var attempts;
+  try {
+    attempts = JSON.parse(sessionStorage.getItem("pow_attempts") || "[]").filter(function (t) {
+      return typeof t === "number" && Date.now() - t < LOOP_WINDOW;
+    });
+  } catch (e) {
+    attempts = null;  // no sessionStorage: no guard
+  }
+  if (attempts && attempts.length >= LOOPS) {
+    jsinfo.textContent = "stopped: solved " + attempts.length + " times within a minute, not accepted";
+    status.textContent = "Your browser did the calculation several times, but the site did not " +
+      "accept it. This can happen when your IP address changes between requests (a VPN, a mobile " +
+      "network, or switching between IPv4 and IPv6), or when cookies get removed. Please reload " +
+      "this page in a minute; if this keeps happening, contact debian-admin@lists.debian.org with " +
+      "the technical details below.";
+    return;
+  }
+  if (!window.crypto || !crypto.subtle || !window.TextEncoder) {
+    fallback("WebCrypto not available");
+    return;
+  }
+
+  function hex(bytes, n) {
+    var s = "";
+    for (var i = 0; s.length < n; i++) {
+      s += (bytes[i] < 16 ? "0" : "") + bytes[i].toString(16);
+    }
+    return s.slice(0, n);
+  }
+
+  var enc = new TextEncoder();
+  var started = Date.now();
+  jsinfo.textContent = "running";
+  (async function () {
+    for (var n = 0; n < 100000000; n++) {
+      var h = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(CHALLENGE + ";" + n)));
+      if (hex(h, DIFFICULTY.length) === DIFFICULTY) {
+        jsinfo.textContent = "done after " + (n + 1) + " attempts in " + (Date.now() - started) + " ms";
+        document.cookie = "pow_nonce=" + n + "; Path=/; Max-Age=1800; Secure; SameSite=Lax";
+        status.textContent = "Done. Loading the page.";
+        if (attempts) {
+          try {
+            attempts.push(Date.now());
+            sessionStorage.setItem("pow_attempts", JSON.stringify(attempts));
+          } catch (e) {
+            // Not stored: no guard.
+          }
+        }
+        location.replace(target() + location.hash);
+        return;
+      }
+    }
+    fallback("no solution found");
+  })().catch(function (e) { fallback("failed: " + e); });
+})();
+</script>
+</body>
+</html>

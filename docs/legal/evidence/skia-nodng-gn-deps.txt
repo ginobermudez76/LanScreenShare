@@ -1,0 +1,86 @@
+WARNING at build arg file (use "gn args <out_dir>" to edit):12:29: Build argument has no effect.
+skia_use_system_freetype2 = false
+                            ^----
+The variable "skia_use_system_freetype2" was set as a build argument
+but never appeared in a declare_args() block in any buildfile.
+
+To view all possible args, run "gn args --list <out_dir>"
+
+The build continued as if that argument was unspecified.
+
+//:android_utils
+//:avif
+//:clipstack_utils
+//:core
+//:crabbyavif
+//:fontmgr_FontConfigInterface
+//:fontmgr_android
+//:fontmgr_android_ndk
+//:fontmgr_custom_directory
+//:fontmgr_custom_embedded
+//:fontmgr_custom_empty
+//:fontmgr_fontations_empty
+//:fontmgr_fontconfig
+//:fontmgr_mac_ct
+//:fontmgr_win
+//:fontmgr_win_gdi
+//:gpu
+//:gpu_shared
+//:graphite
+//:jpeg_decode
+//:jpeg_encode
+//:jpegxl_decode
+//:lasx
+//:minify_sksl
+//:ml3
+//:ml4
+//:ndk_images
+//:pathops
+//:pdf
+//:pdf_jpeg_helpers
+//:png_decode_common
+//:png_decode_libpng
+//:png_decode_rust
+//:png_encode_common
+//:png_encode_libpng
+//:raw
+//:run_sksllex
+//:rust_icc
+//:skia
+//:typeface_fontations
+//:typeface_freetype
+//:vello
+//:webp_decode
+//:webp_encode
+//:wuffs
+//:xml
+//:xps
+//experimental/ffmpeg:video_decoder
+//modules/jsonreader:jsonreader
+//modules/skcms:skcms
+//modules/skcms:skcms_TransformHsw
+//modules/skcms:skcms_TransformSkx
+//modules/skottie:skottie
+//modules/skresources:skresources
+//modules/sksg:sksg
+//modules/skshaper:skshaper
+//modules/skunicode:skunicode
+//src/gpu/vk/vulkanmemoryallocator:vulkanmemoryallocator
+//src/partition_alloc:raw_ptr
+//third_party/d3d12allocator:d3d12allocator
+//third_party/expat:expat
+//third_party/libjpeg-turbo:libjpeg
+//third_party/libjpeg-turbo:libjpeg12
+//third_party/libjpeg-turbo:libjpeg16
+//third_party/libjpeg-turbo:libjpeg_headers
+//third_party/libpng:libpng
+//third_party/libwebp:libwebp
+//third_party/libwebp:libwebp_avx2
+//third_party/libwebp:libwebp_sse41
+//third_party/spirv-cross:spirv_cross
+//third_party/wuffs:wuffs
+//third_party/zlib:zlib
+//third_party/zlib:zlib_adler32_simd
+//third_party/zlib:zlib_crc32_simd
+//third_party/zlib:zlib_inflate_chunk_simd
+//third_party/zlib:zlib_x86_x64_simd

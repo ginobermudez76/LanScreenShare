@@ -1,0 +1,16 @@
+
+Algorithm : SHA256
+Hash      : E24210692B442B39AF763536330CE78B423F19342B7A7792C26DE3944E418B3A
+Path      : C:\Users\Gino\AppData\Local\Temp\lss-audit-vdd-25.7.23.zip
+
+
+
+FullName                              Length
+--------                              ------
+VirtualDisplayDriver/                      0
+VirtualDisplayDriver/mttvdd.cat        13017
+VirtualDisplayDriver/MttVDD.dll       251640
+VirtualDisplayDriver/MttVDD.inf         4132
+VirtualDisplayDriver/vdd_settings.xml   2779
+
+

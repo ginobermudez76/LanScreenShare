@@ -1,0 +1,20 @@
+[
+  {
+    "Section": 7,
+    "GPLFound": true,
+    "AGPLFound": true,
+    "SameIgnoringWhitespaceAndTypographicQuotes": true
+  },
+  {
+    "Section": 10,
+    "GPLFound": true,
+    "AGPLFound": true,
+    "SameIgnoringWhitespaceAndTypographicQuotes": true
+  },
+  {
+    "Section": 12,
+    "GPLFound": true,
+    "AGPLFound": true,
+    "SameIgnoringWhitespaceAndTypographicQuotes": true
+  }
+]

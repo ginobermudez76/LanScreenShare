@@ -1,0 +1,694 @@
+{
+  "version": 1,
+  "parameters": "--include-transitive",
+  "projects": [
+    {
+      "path": "C:/Users/Gino/Proyectos/local_streaming/LanScreenShare.Desktop/LanScreenShare.Desktop.csproj",
+      "frameworks": [
+        {
+          "framework": "net9.0",
+          "topLevelPackages": [
+            {
+              "id": "Avalonia",
+              "requestedVersion": "12.0.2",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Desktop",
+              "requestedVersion": "12.0.2",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Fonts.Inter",
+              "requestedVersion": "12.0.2",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Themes.Fluent",
+              "requestedVersion": "12.0.2",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "AvaloniaUI.DiagnosticsSupport",
+              "requestedVersion": "2.2.1",
+              "resolvedVersion": "2.2.1"
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "Avalonia.Angle.Windows.Natives",
+              "resolvedVersion": "2.1.25547.20250602"
+            },
+            {
+              "id": "Avalonia.BuildServices",
+              "resolvedVersion": "11.3.2"
+            },
+            {
+              "id": "Avalonia.FreeDesktop",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.FreeDesktop.AtSpi",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.HarfBuzz",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Native",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Remote.Protocol",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Skia",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Win32",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.X11",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "HarfBuzzSharp",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "HarfBuzzSharp.NativeAssets.Linux",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "HarfBuzzSharp.NativeAssets.macOS",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "HarfBuzzSharp.NativeAssets.WebAssembly",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "HarfBuzzSharp.NativeAssets.Win32",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "MicroCom.Runtime",
+              "resolvedVersion": "0.11.4"
+            },
+            {
+              "id": "Microsoft.Extensions.DependencyInjection.Abstractions",
+              "resolvedVersion": "8.0.0"
+            },
+            {
+              "id": "Microsoft.Extensions.Logging.Abstractions",
+              "resolvedVersion": "8.0.0"
+            },
+            {
+              "id": "Microsoft.IO.RecyclableMemoryStream",
+              "resolvedVersion": "3.0.1"
+            },
+            {
+              "id": "NAudio.Core",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "NAudio.Wasapi",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "SharpGen.Runtime",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SharpGen.Runtime.COM",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SkiaSharp",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.Linux",
+              "resolvedVersion": "3.119.4-preview.1.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.macOS",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.WebAssembly",
+              "resolvedVersion": "3.119.4-preview.1.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.Win32",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "System.IO.Pipelines",
+              "resolvedVersion": "8.0.0"
+            },
+            {
+              "id": "System.Numerics.Tensors",
+              "resolvedVersion": "9.0.0"
+            },
+            {
+              "id": "System.Security.Cryptography.ProtectedData",
+              "resolvedVersion": "10.0.14"
+            },
+            {
+              "id": "System.Text.Json",
+              "resolvedVersion": "9.0.1"
+            },
+            {
+              "id": "Tmds.DBus.Protocol",
+              "resolvedVersion": "0.92.0"
+            },
+            {
+              "id": "Vortice.Direct3D11",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.DirectX",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.DXGI",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.Mathematics",
+              "resolvedVersion": "2.1.0"
+            },
+            {
+              "id": "Vortice.MediaFoundation",
+              "resolvedVersion": "3.8.3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/Users/Gino/Proyectos/local_streaming/LanScreenShare.Core/LanScreenShare.Core.csproj",
+      "frameworks": [
+        {
+          "framework": "net9.0",
+          "topLevelPackages": [
+            {
+              "id": "System.Security.Cryptography.ProtectedData",
+              "requestedVersion": "10.0.14",
+              "resolvedVersion": "10.0.14"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/Users/Gino/Proyectos/local_streaming/LanScreenShare.Network/LanScreenShare.Network.csproj",
+      "frameworks": [
+        {
+          "framework": "net9.0",
+          "transitivePackages": [
+            {
+              "id": "System.Security.Cryptography.ProtectedData",
+              "resolvedVersion": "10.0.14"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/Users/Gino/Proyectos/local_streaming/LanScreenShare.Media/LanScreenShare.Media.csproj",
+      "frameworks": [
+        {
+          "framework": "net9.0",
+          "topLevelPackages": [
+            {
+              "id": "NAudio.Wasapi",
+              "requestedVersion": "3.3.0",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "SkiaSharp",
+              "requestedVersion": "4.152.1",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "Vortice.Direct3D11",
+              "requestedVersion": "3.8.3",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.MediaFoundation",
+              "requestedVersion": "3.8.3",
+              "resolvedVersion": "3.8.3"
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "NAudio.Core",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "SharpGen.Runtime",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SharpGen.Runtime.COM",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.macOS",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.Win32",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "System.Numerics.Tensors",
+              "resolvedVersion": "9.0.0"
+            },
+            {
+              "id": "System.Security.Cryptography.ProtectedData",
+              "resolvedVersion": "10.0.14"
+            },
+            {
+              "id": "System.Text.Json",
+              "resolvedVersion": "9.0.1"
+            },
+            {
+              "id": "Vortice.DirectX",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.DXGI",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.Mathematics",
+              "resolvedVersion": "2.1.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/Users/Gino/Proyectos/local_streaming/LanScreenShare.Tests/LanScreenShare.Tests.csproj",
+      "frameworks": [
+        {
+          "framework": "net9.0",
+          "topLevelPackages": [
+            {
+              "id": "Microsoft.NET.Test.Sdk",
+              "requestedVersion": "17.12.0",
+              "resolvedVersion": "17.12.0"
+            },
+            {
+              "id": "MSTest",
+              "requestedVersion": "3.6.4",
+              "resolvedVersion": "3.6.4"
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "Avalonia",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Angle.Windows.Natives",
+              "resolvedVersion": "2.1.25547.20250602"
+            },
+            {
+              "id": "Avalonia.BuildServices",
+              "resolvedVersion": "11.3.2"
+            },
+            {
+              "id": "Avalonia.Desktop",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Fonts.Inter",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.FreeDesktop",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.FreeDesktop.AtSpi",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.HarfBuzz",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Native",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Remote.Protocol",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Skia",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Themes.Fluent",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.Win32",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "Avalonia.X11",
+              "resolvedVersion": "12.0.2"
+            },
+            {
+              "id": "AvaloniaUI.DiagnosticsSupport",
+              "resolvedVersion": "2.2.1"
+            },
+            {
+              "id": "HarfBuzzSharp",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "HarfBuzzSharp.NativeAssets.Linux",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "HarfBuzzSharp.NativeAssets.macOS",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "HarfBuzzSharp.NativeAssets.WebAssembly",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "HarfBuzzSharp.NativeAssets.Win32",
+              "resolvedVersion": "8.3.1.3"
+            },
+            {
+              "id": "MicroCom.Runtime",
+              "resolvedVersion": "0.11.4"
+            },
+            {
+              "id": "Microsoft.ApplicationInsights",
+              "resolvedVersion": "2.22.0"
+            },
+            {
+              "id": "Microsoft.CodeCoverage",
+              "resolvedVersion": "17.12.0"
+            },
+            {
+              "id": "Microsoft.Extensions.DependencyInjection.Abstractions",
+              "resolvedVersion": "8.0.0"
+            },
+            {
+              "id": "Microsoft.Extensions.Logging.Abstractions",
+              "resolvedVersion": "8.0.0"
+            },
+            {
+              "id": "Microsoft.IO.RecyclableMemoryStream",
+              "resolvedVersion": "3.0.1"
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.Telemetry",
+              "resolvedVersion": "1.4.3"
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.TrxReport.Abstractions",
+              "resolvedVersion": "1.4.3"
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.VSTestBridge",
+              "resolvedVersion": "1.4.3"
+            },
+            {
+              "id": "Microsoft.Testing.Platform",
+              "resolvedVersion": "1.4.3"
+            },
+            {
+              "id": "Microsoft.Testing.Platform.MSBuild",
+              "resolvedVersion": "1.4.3"
+            },
+            {
+              "id": "Microsoft.TestPlatform.ObjectModel",
+              "resolvedVersion": "17.12.0"
+            },
+            {
+              "id": "Microsoft.TestPlatform.TestHost",
+              "resolvedVersion": "17.12.0"
+            },
+            {
+              "id": "MSTest.Analyzers",
+              "resolvedVersion": "3.6.4"
+            },
+            {
+              "id": "MSTest.TestAdapter",
+              "resolvedVersion": "3.6.4"
+            },
+            {
+              "id": "MSTest.TestFramework",
+              "resolvedVersion": "3.6.4"
+            },
+            {
+              "id": "NAudio.Core",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "NAudio.Wasapi",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "Newtonsoft.Json",
+              "resolvedVersion": "13.0.1"
+            },
+            {
+              "id": "SharpGen.Runtime",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SharpGen.Runtime.COM",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SkiaSharp",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.Linux",
+              "resolvedVersion": "3.119.4-preview.1.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.macOS",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.WebAssembly",
+              "resolvedVersion": "3.119.4-preview.1.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.Win32",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "System.Diagnostics.DiagnosticSource",
+              "resolvedVersion": "5.0.0"
+            },
+            {
+              "id": "System.IO.Pipelines",
+              "resolvedVersion": "8.0.0"
+            },
+            {
+              "id": "System.Numerics.Tensors",
+              "resolvedVersion": "9.0.0"
+            },
+            {
+              "id": "System.Reflection.Metadata",
+              "resolvedVersion": "1.6.0"
+            },
+            {
+              "id": "System.Security.Cryptography.ProtectedData",
+              "resolvedVersion": "10.0.14"
+            },
+            {
+              "id": "System.Text.Json",
+              "resolvedVersion": "9.0.1"
+            },
+            {
+              "id": "Tmds.DBus.Protocol",
+              "resolvedVersion": "0.92.0"
+            },
+            {
+              "id": "Vortice.Direct3D11",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.DirectX",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.DXGI",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.Mathematics",
+              "resolvedVersion": "2.1.0"
+            },
+            {
+              "id": "Vortice.MediaFoundation",
+              "resolvedVersion": "3.8.3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/Users/Gino/Proyectos/local_streaming/LanScreenShare.DisplayWatchdog/LanScreenShare.DisplayWatchdog.csproj",
+      "frameworks": [
+        {
+          "framework": "net9.0",
+          "transitivePackages": [
+            {
+              "id": "NAudio.Core",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "NAudio.Wasapi",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "SharpGen.Runtime",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SharpGen.Runtime.COM",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SkiaSharp",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.macOS",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.Win32",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "System.Numerics.Tensors",
+              "resolvedVersion": "9.0.0"
+            },
+            {
+              "id": "System.Security.Cryptography.ProtectedData",
+              "resolvedVersion": "10.0.14"
+            },
+            {
+              "id": "System.Text.Json",
+              "resolvedVersion": "9.0.1"
+            },
+            {
+              "id": "Vortice.Direct3D11",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.DirectX",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.DXGI",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.Mathematics",
+              "resolvedVersion": "2.1.0"
+            },
+            {
+              "id": "Vortice.MediaFoundation",
+              "resolvedVersion": "3.8.3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/Users/Gino/Proyectos/local_streaming/LanScreenShare.SecureHost/LanScreenShare.SecureHost.csproj",
+      "frameworks": [
+        {
+          "framework": "net9.0",
+          "transitivePackages": [
+            {
+              "id": "NAudio.Core",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "NAudio.Wasapi",
+              "resolvedVersion": "3.3.0"
+            },
+            {
+              "id": "SharpGen.Runtime",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SharpGen.Runtime.COM",
+              "resolvedVersion": "2.4.2-beta"
+            },
+            {
+              "id": "SkiaSharp",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.macOS",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "SkiaSharp.NativeAssets.Win32",
+              "resolvedVersion": "4.152.1"
+            },
+            {
+              "id": "System.Numerics.Tensors",
+              "resolvedVersion": "9.0.0"
+            },
+            {
+              "id": "System.Security.Cryptography.ProtectedData",
+              "resolvedVersion": "10.0.14"
+            },
+            {
+              "id": "System.Text.Json",
+              "resolvedVersion": "9.0.1"
+            },
+            {
+              "id": "Vortice.Direct3D11",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.DirectX",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.DXGI",
+              "resolvedVersion": "3.8.3"
+            },
+            {
+              "id": "Vortice.Mathematics",
+              "resolvedVersion": "2.1.0"
+            },
+            {
+              "id": "Vortice.MediaFoundation",
+              "resolvedVersion": "3.8.3"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

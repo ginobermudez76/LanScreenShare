@@ -1,0 +1,16 @@
+  Determinando los proyectos que se van a restaurar...
+  Se ha restaurado C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.Network\LanScreenShare.Network.csproj (en 1,91 s).
+  Se ha restaurado C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.Core\LanScreenShare.Core.csproj (en 1,91 s).
+  Se ha restaurado C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.SecureHost\LanScreenShare.SecureHost.csproj (en 1,95 s).
+  Se ha restaurado C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.DisplayWatchdog\LanScreenShare.DisplayWatchdog.csproj (en 1,95 s).
+  Se ha restaurado C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.Media\LanScreenShare.Media.csproj (en 1,95 s).
+  Se ha restaurado C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.Desktop\LanScreenShare.Desktop.csproj (en 2,09 s).
+  LanScreenShare.Core -> C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.Core\bin\Release\net9.0\LanScreenShare.Core.dll
+  LanScreenShare.Network -> C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.Network\bin\Release\net9.0\LanScreenShare.Network.dll
+  LanScreenShare.Media -> C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.Media\bin\Release\net9.0\LanScreenShare.Media.dll
+  LanScreenShare.DisplayWatchdog -> C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.DisplayWatchdog\bin\Release\net9.0\win-x64\LanScreenShare.DisplayWatchdog.dll
+  LanScreenShare.SecureHost -> C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.SecureHost\bin\Release\net9.0\win-x64\LanScreenShare.SecureHost.dll
+  LanScreenShare.Desktop -> C:\Users\Gino\Proyectos\local_streaming\LanScreenShare.Desktop\bin\Release\net9.0\win-x64\LanScreenShare.Desktop.dll
+  LanScreenShare.Desktop -> C:\Users\Gino\AppData\Local\Temp\LanScreenShare-license-audit-7bcc18e6f0d043a0bbf01c15b986ef96\
+
+Hay actualizaciones de carga de trabajo disponibles. Ejecute "dotnet workload list" para obtener más información.

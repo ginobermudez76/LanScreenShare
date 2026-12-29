@@ -1,0 +1,9 @@
+[
+  null,
+  {
+    "dependencies": {
+      "Microsoft.Extensions.Logging.Abstractions": "8.0.0",
+      "Microsoft.IO.RecyclableMemoryStream": "3.0.1"
+    }
+  }
+]
