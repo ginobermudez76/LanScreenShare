@@ -48,8 +48,8 @@ All managed NuGet dependencies distributed in Release builds of `LanScreenShare.
 Distributed `win-x64` packages replace the official NuGet `libSkiaSharp.dll` with a clean-room Windows x64 build compiled from `mono/skia` at commit `723c5a03a7d18de5fb1a041e6cae2f09c4cb3c7e` with `skia_use_dng_sdk = false` and `skia_use_piex = false` (**excluding** Adobe DNG SDK and Google PIEX):
 
 - **Binary Release**: https://github.com/ginobermudez76/LanScreenShare/releases/tag/skia-nodng-4.152.1-r1
-- **`libSkiaSharp.dll` (`win-x64`) SHA-256**: `04F442B3761A8C958D0B17C3DCA3DA9D6E2401227C48C252A41DB71EBF8F1572`
-- **Corresponding Source Archive**: `skia-nodng-4.152.1-corresponding-source.tar.gz` (`SHA-256: 4C70FEBDE59F2EA1C3213D47E36627494D0EC8776D7337841B2967E80DCDFE92`), published at https://github.com/ginobermudez76/LanScreenShare/releases/download/skia-nodng-4.152.1-r1/skia-nodng-4.152.1-corresponding-source.tar.gz alongside build scripts in `native/skia-nodng/`.
+- **`libSkiaSharp.dll` (`win-x64`) SHA-256**: `D6E6ED8138A45373CAD86979C4FBF719C219029A219DA962AA871B6601BF5807`
+- **Corresponding Source Archive**: `skia-nodng-4.152.1-corresponding-source.tar.gz` (`SHA-256: 2BD386B5DD5E2D6FD044A0478CDFF6DC8C56A21802C2D47A77CCBF37789BACC9`), published at https://github.com/ginobermudez76/LanScreenShare/releases/download/skia-nodng-4.152.1-r1/skia-nodng-4.152.1-corresponding-source.tar.gz alongside build scripts in `native/skia-nodng/`.
 - **Active Native Subcomponents & Licenses** (full texts in `licenses/THIRD-PARTY-NOTICES-SKIA-NODNG.txt` and `native/skia-nodng/THIRD-PARTY-NOTICES-SKIA-NODNG.txt`):
   - **Skia** (`723c5a03a7d18de5fb1a041e6cae2f09c4cb3c7e`) — `BSD-3-Clause` (Copyright (c) 2011 Google Inc.)
   - **brotli** (`6d03dfbedda1615c4cba1211f8d81735575209c8`) — `MIT` (Copyright 2009, 2010, 2013-2016 by the Brotli Authors)
