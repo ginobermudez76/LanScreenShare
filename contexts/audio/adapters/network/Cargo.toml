@@ -1,6 +1,6 @@
 [package]
 name = "audio_network"
-description = "Network adapter for the audio context: LSA1 packet I/O over async streams."
+description = "Network adapter for the audio context: LSA1 packet I/O, AudioChannelServer and TcpAudioClient."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,13 +10,16 @@ publish.workspace = true
 
 [dependencies]
 audio_domain.workspace = true
+device_trust_domain.workspace = true
 device_trust_network = { path = "../../../device_trust/adapters/network" }
+network_transport.workspace = true
+rustls.workspace = true
 shared_kernel.workspace = true
-tokio = { workspace = true, features = ["io-util", "rt", "sync"] }
+tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
-device_trust_domain.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time"] }
+rcgen = "0.13"
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true

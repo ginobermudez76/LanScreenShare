@@ -216,6 +216,39 @@ impl AudioChannelServer {
             .retain(|_, context| context.session_id != *session_id);
     }
 
+    /// Accepts mTLS audio connections on `listener` until `shutdown` signals `true`.
+    pub async fn run_mtls_listener(
+        self: &Arc<Self>,
+        listener: tokio::net::TcpListener,
+        tls_config: Arc<rustls::ServerConfig>,
+        mut shutdown: tokio::sync::watch::Receiver<bool>,
+    ) {
+        loop {
+            let accept_result = tokio::select! {
+                _ = shutdown.changed() => {
+                    if *shutdown.borrow() {
+                        break;
+                    }
+                    continue;
+                }
+                result = network_transport::mtls::accept_tls(&listener, Arc::clone(&tls_config)) => result,
+            };
+
+            let Ok((stream, _addr)) = accept_result else {
+                continue;
+            };
+            let Some(fingerprint) =
+                network_transport::connection::peer_fingerprint_from_server_stream(&stream)
+            else {
+                continue;
+            };
+            let server = Arc::clone(self);
+            tokio::spawn(async move {
+                let _ = server.serve_connection(stream, fingerprint).await;
+            });
+        }
+    }
+
     fn lock_clients(&self) -> MutexGuard<'_, HashMap<String, ClientContext>> {
         self.clients.lock().unwrap_or_else(PoisonError::into_inner)
     }

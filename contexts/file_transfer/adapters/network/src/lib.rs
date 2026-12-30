@@ -1,7 +1,10 @@
 //! Network adapter for the file transfer context.
 //!
-//! LSFT packet I/O over any async stream, typically the TLS stream of port
-//! 5004 after the device-trust attachment handshake. The codec lives in
-//! `file_transfer_domain::packet`.
+//! Covers LSFT packet framing, strict path-traversal sanitization, disk-backed
+//! [`session::FileTransferPeerSession`], and TCP/mTLS server/client orchestration.
 
 pub mod channel;
+pub mod client;
+pub mod path_safety;
+pub mod server;
+pub mod session;

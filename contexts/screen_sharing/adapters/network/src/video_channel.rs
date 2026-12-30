@@ -131,6 +131,11 @@ impl<S> VideoChannel<S> {
     pub fn into_inner(self) -> S {
         self.stream
     }
+
+    /// Returns a mutable reference to the underlying stream.
+    pub fn stream_mut(&mut self) -> &mut S {
+        &mut self.stream
+    }
 }
 
 impl<S> VideoChannel<S>
