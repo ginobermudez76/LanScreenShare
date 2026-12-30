@@ -1,9 +1,11 @@
 # ADR-003: Arquitectura de LanScreenShare para Android (Emisor y Visor sobre .NET 10 LTS y Avalonia UI)
 
-* **Estado:** Propuesto (Revisión 4)
+* **Estado:** Reemplazado por [ADR-007](ADR-007-RUST-FLUTTER-MOBILE-AND-UNIFIED-UI.md) (2026-12-29)
 * **Fecha:** 2026-11-23
-* **Módulos afectados:** `LanScreenShare.Core`, `LanScreenShare.Network`, `LanScreenShare.Android` (nuevo), `LanScreenShare.Tests`, `.github/workflows/`
+* **Módulos afectados:** `LanScreenShare.Core`, `LanScreenShare.Network`, `LanScreenShare.Android` (descartado en `.NET`), `LanScreenShare.Tests`, `.github/workflows/`
 * **Decisores:** Equipo de Arquitectura de LanScreenShare
+
+> **Nota de estado (2026-12-29):** Tras el congelamiento funcional de `.NET` (acotado únicamente a los issues Windows ya publicados `#46` y `#47`) y la unificación multiplataforma en **Rust + Flutter**, la implementación móvil en `.NET 10 + Avalonia UI` descrita aquí queda **reemplazada por [ADR-007](ADR-007-RUST-FLUTTER-MOBILE-AND-UNIFIED-UI.md)** (Android e iOS, Emisor y Visor, sobre el núcleo Rust y `apps/flutter_client`). Este documento se conserva como referencia histórica de las restricciones operativas de Android 10–16 (`MediaProjection`, `ForegroundService`, `MediaCodec`, `AndroidKeyStore`, `MulticastLock` y `AccessibilityService`) que fueron trasladadas a `ADR-007`.
 
 ---
 

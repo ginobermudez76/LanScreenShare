@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-18
 * **Módulos afectados:** solución completa (nuevo workspace `Cargo.toml`, `shared_kernel/`, `contexts/`, `apps/`, `packaging/`)
 * **Decisores:** Equipo de Arquitectura de LanScreenShare
-* **Relacionado:** issue #50 (plan de migración), ADR-001 (seguridad de sesión), ADR-002 (UAC/secure desktop), ADR-003 (Android, fuera de alcance)
+* **Relacionado:** issue #50 (plan de migración escritorio), issue #64 (extensión móvil Android/iOS), ADR-001 (seguridad de sesión), ADR-002 (UAC/secure desktop), ADR-007 (arquitectura móvil Android/iOS sobre Rust + UI Flutter adaptativa y congelamiento de `.NET`)
 
 ---
 
@@ -26,9 +26,7 @@ para ejecutarla sin romper la versión actual.
 1. **Stack objetivo de escritorio:** núcleo de dominio, aplicación y protocolos
    en Rust; presentación de escritorio en Flutter conectada por
    `flutter_rust_bridge`/FFI; adaptadores nativos por sistema operativo.
-2. **Plataformas objetivo:** Windows, Linux (X11 y Wayland) y macOS. **Android
-   queda fuera del alcance** y se planificará en una iniciativa separada
-   (ver ADR-003).
+2. **Plataformas objetivo:** Windows, Linux (X11 y Wayland) y macOS en la iniciativa de paridad de escritorio (`#50`). *Actualización 2026-12-29 ([ADR-007](ADR-007-RUST-FLUTTER-MOBILE-AND-UNIFIED-UI.md)):* se establece el congelamiento funcional de `.NET` más allá de los issues de Windows ya publicados (`#46` y `#47`), se extiende el mismo núcleo Rust a **Android e iOS (Emisor y Visor)** bajo el issue independiente `#64` y se unifica el cliente Flutter como `apps/flutter_client` con *shell* adaptativo para escritorio, tablets y móviles (sin alterar los criterios de salida de escritorio de `#50` y `#58`).
 3. **La aplicación .NET no se retira** hasta que la matriz de paridad esté
    aceptada, la migración de usuarios exista y las releases Rust sean
    reproducibles para todos los objetivos soportados. Durante la transición,
