@@ -1,0 +1,48 @@
+name: Flutter CI - Analyze & Widget Tests
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "apps/flutter_client/**"
+      - ".github/workflows/flutter-ci.yml"
+  pull_request:
+    paths:
+      - "apps/flutter_client/**"
+      - ".github/workflows/flutter-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    name: Flutter Analyze & Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: "3.50.3"
+          cache: true
+
+      - name: Resolve dependencies
+        working-directory: apps/flutter_client
+        run: flutter pub get --enforce-lockfile
+
+      - name: Static analysis
+        working-directory: apps/flutter_client
+        run: flutter analyze --fatal-infos
+
+      - name: Widget and unit tests
+        working-directory: apps/flutter_client
+        run: flutter test

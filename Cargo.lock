@@ -733,6 +733,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "ffi_bridge"
+version = "0.1.0"
+dependencies = [
+ "device_trust_domain",
+ "serde",
+ "shared_kernel",
+ "tokio",
+ "wireless_display_domain",
+]
+
+[[package]]
 name = "file_transfer_domain"
 version = "0.1.0"
 dependencies = [
