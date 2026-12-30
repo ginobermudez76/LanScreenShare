@@ -58,3 +58,4 @@ native/skia-nodng/dist/
 
 ## Rust
 /target/
+apps/flutter_client/android/app/src/main/jniLibs/

@@ -738,6 +738,7 @@ version = "0.1.0"
 dependencies = [
  "device_trust_domain",
  "serde",
+ "serde_json",
  "shared_kernel",
  "tokio",
  "wireless_display_domain",
