@@ -89,9 +89,10 @@ La salida se genera en `installer\output\LanScreenShare-Setup.exe`. Si necesitas
 - [**`PROJECT_ROADMAP.md`**](PROJECT_ROADMAP.md): Arquitectura detallada, tecnologías, estado actualizado de hitos y diagrama de clases.
 - [**`docs/adr/ADR-001-SESSION-SECURITY-AND-PAIRING.md`**](docs/adr/ADR-001-SESSION-SECURITY-AND-PAIRING.md): Arquitectura de seguridad de sesión, autenticación mutua (mTLS) y emparejamiento.
 - [**`docs/adr/ADR-002-UAC-AND-SECURE-DESKTOP-HANDLING.md`**](docs/adr/ADR-002-UAC-AND-SECURE-DESKTOP-HANDLING.md): Manejo de UAC, Winlogon y escritorio seguro.
-- [**`docs/adr/ADR-003-ANDROID-HOST-AND-VIEWER-ARCHITECTURE.md`**](docs/adr/ADR-003-ANDROID-HOST-AND-VIEWER-ARCHITECTURE.md): Arquitectura de Android (.NET 9 + Avalonia UI) para modos Emisor y Visor.
+- [**`docs/adr/ADR-003-ANDROID-HOST-AND-VIEWER-ARCHITECTURE.md`**](docs/adr/ADR-003-ANDROID-HOST-AND-VIEWER-ARCHITECTURE.md): Referencia histórica de restricciones Android (reemplazada por `ADR-007`).
 - [**`docs/adr/ADR-004-RUST-FLUTTER-DESKTOP-MIGRATION.md`**](docs/adr/ADR-004-RUST-FLUTTER-DESKTOP-MIGRATION.md) y [**`docs/adr/ADR-005-ASYNC-RUNTIME-AND-TLS.md`**](docs/adr/ADR-005-ASYNC-RUNTIME-AND-TLS.md): Arquitectura hexagonal del núcleo Rust + Flutter y runtime `tokio` / `rustls`.
 - [**`docs/adr/ADR-006-OPEN-SOURCE-LICENSING-AGPLV3.md`**](docs/adr/ADR-006-OPEN-SOURCE-LICENSING-AGPLV3.md): Adopción de `AGPL-3.0-only`, compilación limpia de `libSkiaSharp` sin DNG y verificación *fail-closed* de terceros.
+- [**`docs/adr/ADR-007-RUST-FLUTTER-MOBILE-AND-UNIFIED-UI.md`**](docs/adr/ADR-007-RUST-FLUTTER-MOBILE-AND-UNIFIED-UI.md): Arquitectura móvil Android e iOS (Emisor y Visor) sobre el núcleo Rust, cliente Flutter adaptativo unificado (`apps/flutter_client`) y congelamiento funcional de `.NET`.
 - [**`docs/PLAN_REFINAMIENTO_ARQUITECTURA_Y_UI.md`**](docs/PLAN_REFINAMIENTO_ARQUITECTURA_Y_UI.md): Plan histórico de refinamiento arquitectónico y mejoras de UI.
 - [**`CONTRIBUTING.md`**](CONTRIBUTING.md) y [**`CONTRIBUTORS.md`**](CONTRIBUTORS.md): Guía de contribución, estándares de calidad (`10/10` CodeScene, SonarQube) y autores del proyecto.
 
