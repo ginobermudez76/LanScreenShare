@@ -5,6 +5,7 @@
 //! threads.
 
 pub(crate) mod capture;
+pub(crate) mod microphone;
 pub(crate) mod playback;
 
 use std::time::SystemTime;

@@ -16,6 +16,7 @@ members = [
     "contexts/screen_sharing/adapters/network",
     "contexts/screen_sharing/adapters/x11",
     "contexts/screen_sharing/adapters/dxgi",
+    "contexts/screen_sharing/adapters/windows_media",
     "contexts/audio/domain",
     "contexts/audio/app",
     "contexts/audio/adapters/network",
