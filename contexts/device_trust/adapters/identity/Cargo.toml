@@ -1,6 +1,6 @@
 [package]
 name = "device_trust_identity"
-description = "File-based mTLS identity storage adapter with strict POSIX permissions."
+description = "mTLS identity storage adapters: Windows DPAPI, Linux/macOS OS keyrings, file storage, and .pfx.aes migration."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,9 +11,35 @@ publish.workspace = true
 [dependencies]
 device_trust_app.workspace = true
 shared_kernel.workspace = true
+p12-keystore = "0.2"
 rcgen = "0.13"
+ring = "0.17"
+serde.workspace = true
+serde_json.workspace = true
 time = { version = "0.3", default-features = false, features = ["std"] }
 x509-parser = "0.16"
 
-[lints]
-workspace = true
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+keyring = { version = "3", default-features = false, features = [
+    "apple-native",
+    "async-secret-service",
+    "crypto-rust",
+] }
+
+# Windows DPAPI calls require FFI unsafe blocks; every block is explicitly
+# allowed and documented with a SAFETY invariant.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "warn"

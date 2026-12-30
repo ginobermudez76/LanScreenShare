@@ -1,23 +1,51 @@
-//! File-based mTLS identity storage.
+//! mTLS identity storage adapters for every supported platform.
 //!
-//! Port of `LanScreenShare.Core.Security.CrossPlatformIdentityKeyStorage`
-//! and `IdentityCertificateFactory` for the cross-platform path:
-//!
-//! - generates an ECDSA P-256 self-signed identity certificate with both
-//!   server and client auth EKUs;
-//! - persists certificate and key as DER files with `0600` permissions
-//!   (`0700` directory) on Unix;
-//! - caches the loaded identity.
-//!
-//! Documented deviations:
-//! - the reference wraps a PKCS#12 blob in AES-256-GCM with a master key kept
-//!   next to it; this port stores the DER key directly, protected by the file
-//!   permissions (the wrap adds no real secrecy when the key sits in the same
-//!   directory). Importing legacy `.pfx.aes` files is pending;
-//! - on Windows the DPAPI adapter is the secure option; this file adapter
-//!   relies on NTFS ACLs of the user profile.
-//! - subject key identifier extension is not emitted yet.
+//! - **Windows**: [`WindowsDpapiIdentityKeyStorage`] (`CryptProtectData` /
+//!   `CryptUnprotectData`, `CurrentUser` scope, migrating legacy `identity.pfx.enc`
+//!   and `identity.pfx.aes`).
+//! - **Linux / macOS**: [`KeyringIdentityKeyStorage`] backed by
+//!   [`OsKeyringSecretStore`] (Secret Service / macOS Keychain), migrating legacy
+//!   `identity.pfx.aes` + `identity.key`.
+//! - **Fallback / portable**: [`FileIdentityKeyStorage`] (DER files with `0600`
+//!   permissions on Unix and legacy `.pfx.aes` migration).
 
+pub mod certificate;
+#[cfg(windows)]
+pub mod dpapi_storage;
 pub mod file_storage;
+pub mod keyring_storage;
+pub mod legacy_pfx;
 
+use device_trust_app::ports::IdentityKeyStorage;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use shared_kernel::platform;
+
+#[cfg(windows)]
+pub use dpapi_storage::WindowsDpapiIdentityKeyStorage;
 pub use file_storage::FileIdentityKeyStorage;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub use keyring_storage::OsKeyringSecretStore;
+pub use keyring_storage::{KeyringIdentityKeyStorage, SecretStore};
+
+/// Creates the recommended OS-native [`IdentityKeyStorage`] for the active platform.
+#[must_use]
+pub fn default_identity_storage() -> Box<dyn IdentityKeyStorage> {
+    #[cfg(windows)]
+    {
+        Box::new(WindowsDpapiIdentityKeyStorage::with_default_path())
+    }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        let legacy_dir = platform::data_directory()
+            .unwrap_or_default()
+            .join("LanScreenShare");
+        Box::new(KeyringIdentityKeyStorage::with_legacy_migration(
+            OsKeyringSecretStore::with_default_names(),
+            legacy_dir,
+        ))
+    }
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+    {
+        Box::new(FileIdentityKeyStorage::with_default_path())
+    }
+}
