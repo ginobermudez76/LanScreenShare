@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the license notices of every crate linked into the macOS ffi_bridge."""
+"""Prints the license notices of every crate linked into the macOS ffi_bridge."""
 
 import json
 import subprocess
@@ -59,17 +59,17 @@ def render(package):
 
 
 def main():
-    output = Path(sys.argv[1])
     crates = {}
     for target in TARGETS:
         crates.update(linked_crates(cargo_metadata(target)))
     ordered = sorted(crates.values(), key=lambda package: (package["name"], package["version"]))
     header = "Third-party Rust crates linked into LanScreenShare for macOS."
-    output.write_text("\n\n".join([header, *map(render, ordered)]) + "\n", encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    print("\n\n".join([header, *map(render, ordered)]))
     bare = [package["name"] for package in ordered if not notice_files(package)]
-    print(f"{len(ordered)} crates written to {output}")
+    print(f"{len(ordered)} crates collected", file=sys.stderr)
     if bare:
-        print(f"crates without a bundled license file: {', '.join(bare)}")
+        print(f"crates without a bundled license file: {', '.join(bare)}", file=sys.stderr)
 
 
 if __name__ == "__main__":

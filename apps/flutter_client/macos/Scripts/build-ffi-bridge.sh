@@ -20,10 +20,11 @@ if [[ "${CONFIGURATION}" == "Debug" ]]; then
 fi
 
 rust_target() {
-  case "$1" in
+  local arch="$1"
+  case "${arch}" in
     arm64) echo "aarch64-apple-darwin" ;;
     x86_64) echo "x86_64-apple-darwin" ;;
-    *) echo "error: unsupported architecture $1" >&2; return 1 ;;
+    *) echo "error: unsupported architecture ${arch}" >&2; return 1 ;;
   esac
 }
 

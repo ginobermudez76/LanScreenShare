@@ -35,7 +35,7 @@ add_notices() {
   cp "${REPO_ROOT}/LICENSE" "${REPO_ROOT}/THIRD-PARTY-NOTICES.md" "${notices}/"
   cp "$(cd "${REPO_ROOT}" && rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" \
     "${notices}/RUST-STANDARD-LIBRARY.html"
-  (cd "${REPO_ROOT}" && python3 packaging/macos/collect_rust_notices.py "${notices}/RUST-CRATES.txt")
+  (cd "${REPO_ROOT}" && python3 packaging/macos/collect_rust_notices.py) >"${notices}/RUST-CRATES.txt"
 }
 
 sign() {
@@ -60,7 +60,10 @@ verify_app() {
     fi
   done
   for file in LICENSE THIRD-PARTY-NOTICES.md RUST-CRATES.txt RUST-STANDARD-LIBRARY.html; do
-    test -s "${APP}/Contents/Resources/Legal/${file}"
+    if [[ ! -s "${APP}/Contents/Resources/Legal/${file}" ]]; then
+      echo "error: legal notice ${file} missing" >&2
+      return 1
+    fi
   done
 }
 
