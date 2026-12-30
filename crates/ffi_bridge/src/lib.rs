@@ -5,6 +5,7 @@ pub mod api;
 pub mod c_abi;
 pub mod dto;
 pub mod facade;
+pub mod identity;
 pub mod mobile;
 pub mod rpc;
 pub mod texture;

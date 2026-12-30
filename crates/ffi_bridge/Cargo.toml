@@ -19,6 +19,12 @@ shared_kernel.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 wireless_display_domain.workspace = true
 
+# The Keychain identity pulls native crypto, so only the macOS bridge links it.
+[target.'cfg(target_os = "macos")'.dependencies]
+device_trust_app.workspace = true
+device_trust_identity.workspace = true
+network_transport.workspace = true
+
 # C-ABI boundary in c_abi.rs requires minimal unsafe; all logic stays safe.
 [lints.rust]
 unsafe_code = "deny"

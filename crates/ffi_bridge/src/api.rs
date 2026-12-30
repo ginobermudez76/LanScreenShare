@@ -11,8 +11,8 @@ use shared_kernel::settings::{AppSettings, TransmissionPreset};
 use wireless_display_domain::mode::VirtualDisplayMode;
 
 use crate::dto::{
-    CorrespondingSourceDto, DevicePermissionsDto, DiscoveredDeviceDto, PlatformCapabilitiesDto,
-    SasChallengeDto, TrustedDeviceDto, WirelessDisplayStatusDto,
+    CorrespondingSourceDto, DevicePermissionsDto, DiscoveredDeviceDto, LocalIdentityDto,
+    PlatformCapabilitiesDto, SasChallengeDto, TrustedDeviceDto, WirelessDisplayStatusDto,
 };
 use crate::facade::{CoreFacade, FacadeError};
 use crate::texture::{GpuTextureDescriptor, default_texture_backend};
@@ -45,6 +45,15 @@ pub fn get_platform_capabilities() -> PlatformCapabilitiesDto {
 #[must_use]
 pub fn get_corresponding_source() -> CorrespondingSourceDto {
     core().corresponding_source()
+}
+
+/// Returns this device's mTLS identity, creating it in the OS secret store on first use.
+///
+/// # Errors
+///
+/// Returns [`FacadeError::Identity`] when the secret store is unavailable.
+pub fn get_local_identity() -> Result<LocalIdentityDto, FacadeError> {
+    crate::identity::local_identity()
 }
 
 /// Loads the current application settings.

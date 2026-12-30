@@ -1,0 +1,7 @@
+// Statically links crates/ffi_bridge into the Runner executable.
+//
+// Dart resolves the C-ABI with DynamicLibrary.process(), so each symbol is
+// requested with -u (kept by the linker) and must survive stripping.
+FFI_BRIDGE_SYMBOLS = -Wl,-u,_lss_ffi_alloc -Wl,-u,_lss_ffi_dealloc -Wl,-u,_lss_ffi_call_json -Wl,-u,_lss_ffi_free_string
+OTHER_LDFLAGS = $(inherited) $(FFI_BRIDGE_SYMBOLS) $(BUILT_PRODUCTS_DIR)/libffi_bridge.a -framework Security -framework CoreFoundation
+STRIP_STYLE = non-global
