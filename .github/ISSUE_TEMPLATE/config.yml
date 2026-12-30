@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Reportar una vulnerabilidad de seguridad (privado)
+    url: https://github.com/ginobermudez76/LanScreenShare/security/advisories/new
+    about: Por favor usa GitHub Security Advisories para reportes de seguridad en lugar de abrir un issue público.
