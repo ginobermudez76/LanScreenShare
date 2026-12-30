@@ -3,6 +3,7 @@ analyzer:
     deprecated_member_use: ignore
   exclude:
     - build/**
+    - android/**
   language:
     strict-casts: true
     strict-inference: true
