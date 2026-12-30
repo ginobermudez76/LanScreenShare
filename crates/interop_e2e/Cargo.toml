@@ -1,0 +1,30 @@
+[package]
+name = "interop_e2e"
+description = "Cross-platform E2E wire interoperability suite (.NET <-> Rust across ports 5000-5005) and latency/throughput benchmarks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+audio_domain.workspace = true
+audio_network = { path = "../../contexts/audio/adapters/network" }
+device_discovery_domain.workspace = true
+device_trust_domain.workspace = true
+file_transfer_domain.workspace = true
+file_transfer_network = { path = "../../contexts/file_transfer/adapters/network" }
+remote_control_domain.workspace = true
+remote_control_network = { path = "../../contexts/remote_control/adapters/network" }
+screen_sharing_domain.workspace = true
+screen_sharing_network = { path = "../../contexts/screen_sharing/adapters/network" }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "time"] }
+wireless_display_domain.workspace = true
+wireless_display_network = { path = "../../contexts/wireless_display/adapters/network" }
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "macos_native"
+description = "macOS native adapters: ScreenCaptureKit, CoreAudio, CGEvent input injection and TCC privacy permission management."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+audio_app.workspace = true
+audio_domain.workspace = true
+remote_control_app.workspace = true
+remote_control_domain.workspace = true
+screen_sharing_domain.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true
