@@ -249,6 +249,9 @@ dependencies = [
  "audio_domain",
  "device_trust_domain",
  "device_trust_network",
+ "network_transport",
+ "rcgen",
+ "rustls",
  "shared_kernel",
  "tokio",
 ]
@@ -742,8 +745,15 @@ dependencies = [
 name = "file_transfer_network"
 version = "0.1.0"
 dependencies = [
+ "device_trust_app",
+ "device_trust_domain",
+ "device_trust_network",
  "file_transfer_domain",
+ "network_transport",
+ "rcgen",
+ "rustls",
  "serde",
+ "shared_kernel",
  "tokio",
 ]
 
@@ -1415,7 +1425,14 @@ version = "0.1.0"
 name = "remote_control_network"
 version = "0.1.0"
 dependencies = [
+ "device_trust_app",
+ "device_trust_domain",
+ "device_trust_network",
+ "network_transport",
+ "rcgen",
  "remote_control_domain",
+ "rustls",
+ "shared_kernel",
  "tokio",
  "wireless_display_domain",
 ]
@@ -1539,8 +1556,11 @@ version = "0.1.0"
 dependencies = [
  "device_trust_domain",
  "network_transport",
+ "rcgen",
+ "rustls",
  "screen_sharing_domain",
  "serde_json",
+ "shared_kernel",
  "tokio",
 ]
 
@@ -2218,7 +2238,10 @@ name = "wireless_display_network"
 version = "0.1.0"
 dependencies = [
  "network_transport",
+ "rcgen",
+ "rustls",
  "serde_json",
+ "shared_kernel",
  "tokio",
  "wireless_display_domain",
 ]

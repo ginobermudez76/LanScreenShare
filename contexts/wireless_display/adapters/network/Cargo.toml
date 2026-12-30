@@ -1,6 +1,6 @@
 [package]
 name = "wireless_display_network"
-description = "Network adapter for wireless display signaling (port 5005): length-prefixed JSON messages."
+description = "Network adapter for wireless display signaling (port 5005) and projection host/receiver orchestration."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,13 +9,16 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-wireless_display_domain.workspace = true
 network_transport.workspace = true
+rustls.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["io-util"] }
+shared_kernel.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
+wireless_display_domain.workspace = true
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+rcgen = "0.13"
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true

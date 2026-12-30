@@ -1,6 +1,6 @@
 [package]
 name = "remote_control_network"
-description = "Network adapter for the control channel: LSI2 input and LSDC display control dispatch."
+description = "Network adapter for the control channel: LSI2/LSDC dispatch and TCP server/client (port 5003)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,12 +9,19 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+device_trust_domain.workspace = true
+device_trust_network = { path = "../../../device_trust/adapters/network" }
+network_transport.workspace = true
 remote_control_domain.workspace = true
+rustls.workspace = true
+shared_kernel.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
 wireless_display_domain.workspace = true
-tokio = { workspace = true, features = ["io-util"] }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+device_trust_app.workspace = true
+rcgen = "0.13"
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true
