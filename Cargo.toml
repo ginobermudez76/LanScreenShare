@@ -32,6 +32,7 @@ members = [
     "contexts/device_discovery/domain",
     "contexts/device_discovery/adapters/network",
     "crates/ffi_bridge",
+    "crates/ios_broadcast_ext",
 ]
 
 [workspace.package]

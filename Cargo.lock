@@ -944,6 +944,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ios_broadcast_ext"
+version = "0.1.0"
+dependencies = [
+ "audio_domain",
+ "screen_sharing_domain",
+ "serde",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,0 +1,76 @@
+name: Mobile Rust CI - Android & iOS Cross-Check
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "crates/ffi_bridge/**"
+      - "crates/ios_broadcast_ext/**"
+      - "shared_kernel/**"
+      - "contexts/device_trust/domain/**"
+      - "contexts/screen_sharing/domain/**"
+      - "contexts/audio/domain/**"
+      - "contexts/wireless_display/domain/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/mobile-rust-ci.yml"
+  pull_request:
+    paths:
+      - "crates/ffi_bridge/**"
+      - "crates/ios_broadcast_ext/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/mobile-rust-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-rust-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-cross-check:
+    name: Rust Android Targets (arm64 + x86_64)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Rust toolchain (Android targets)
+        uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
+        with:
+          target: aarch64-linux-android,x86_64-linux-android
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Check ffi_bridge for aarch64-linux-android
+        run: cargo check -p ffi_bridge --target aarch64-linux-android --locked
+
+      - name: Check ffi_bridge for x86_64-linux-android
+        run: cargo check -p ffi_bridge --target x86_64-linux-android --locked
+
+  ios-cross-build:
+    name: Rust iOS Staticlib (arm64 + Simulator)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Rust toolchain (iOS targets)
+        uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
+        with:
+          target: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Build ffi_bridge and ios_broadcast_ext for aarch64-apple-ios
+        run: cargo build -p ffi_bridge -p ios_broadcast_ext --target aarch64-apple-ios --locked
+
+      - name: Build ffi_bridge and ios_broadcast_ext for aarch64-apple-ios-sim
+        run: cargo build -p ffi_bridge -p ios_broadcast_ext --target aarch64-apple-ios-sim --locked
