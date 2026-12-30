@@ -1,0 +1,62 @@
+name: Reporte de error (Bug)
+description: Reporta un fallo o comportamiento inesperado en LanScreenShare.
+title: "fix(<área>): <resumen breve del problema>"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por ayudarnos a mejorar **LanScreenShare**. Si el problema es una vulnerabilidad de seguridad, repórtalo de forma privada mediante **GitHub Security Advisories**.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plataforma afectada
+      options:
+        - Windows (x64)
+        - Linux (Wayland / X11)
+        - macOS
+        - Android
+        - iOS
+        - Múltiples plataformas
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Componente / Área
+      options:
+        - Captura de pantalla / Codecs (H.264 / JPEG / DXGI / GDI)
+        - Audio (WASAPI / PipeWire / CoreAudio / Micrófono)
+        - Red / mTLS / Descubrimiento LAN
+        - Control remoto / Inyección de entrada
+        - Transferencia de archivos (LSFT)
+        - Pantalla inalámbrica (VDD / CCD / Watchdog)
+        - Escritorio seguro (SecureHost / UAC)
+        - Cliente Flutter / FFI Bridge
+        - Cliente Desktop (.NET / Avalonia)
+        - Empaquetado / CI / Licencias
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del problema
+      description: Explica de forma clara qué ocurrió y qué esperabas que sucediera.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Inicia LanScreenShare en modo Emisor/Visor...
+        2. Selecciona...
+        3. Observa el error...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, capturas o entorno adicional
+      description: Incluye versión/commit, GPU/SO y fragmentos de log relevantes (sin claves ni certificados privados).
+      render: text
