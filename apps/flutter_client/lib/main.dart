@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'bridge/bridge_factory.dart';
 import 'bridge/core_bridge.dart';
+import 'platform/mobile_runtime_bootstrap.dart';
 import 'shell/adaptive_shell.dart';
 import 'state/app_controller.dart';
 
 void main() {
-  final CoreBridge bridge = InMemoryCoreBridge();
+  WidgetsFlutterBinding.ensureInitialized();
+  final CoreBridge bridge = CoreBridgeFactory.create();
   final AppController controller = AppController(bridge);
+  unawaited(MobileRuntimeBootstrap.initializeIfMobile());
   runApp(LanScreenShareApp(controller: controller));
 }
 

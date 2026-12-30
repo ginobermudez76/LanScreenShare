@@ -2,9 +2,11 @@
 //! core to `apps/flutter_client` (ADR-004 & ADR-007).
 
 pub mod api;
+pub mod c_abi;
 pub mod dto;
 pub mod facade;
 pub mod mobile;
+pub mod rpc;
 pub mod texture;
 
 #[cfg(test)]
@@ -134,5 +136,21 @@ mod tests {
         let surface = facade.register_video_texture(TextureBackend::D3d11, 1920, 1080);
         assert_eq!(surface.width, 1920);
         assert_eq!(facade.corresponding_source().spdx_license, "AGPL-3.0-only");
+    }
+
+    #[test]
+    fn json_rpc_dispatches_corresponding_source_and_manual_ip() {
+        let source_raw = crate::rpc::dispatch_json_command(r#"{"op":"get_corresponding_source"}"#);
+        assert!(source_raw.contains("AGPL-3.0-only"));
+
+        let ip_raw = crate::rpc::dispatch_json_command(
+            r#"{"op":"add_manual_ip","ip":"192.168.1.99","stream_port":5001}"#,
+        );
+        assert!(ip_raw.contains("192.168.1.99"));
+
+        let bad_raw = crate::rpc::dispatch_json_command(
+            r#"{"op":"add_manual_ip","ip":"bad-ip","stream_port":5001}"#,
+        );
+        assert!(bad_raw.contains(r#""ok":false"#));
     }
 }

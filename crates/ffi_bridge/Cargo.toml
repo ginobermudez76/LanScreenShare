@@ -14,9 +14,18 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 [dependencies]
 device_trust_domain.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 shared_kernel.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 wireless_display_domain.workspace = true
 
-[lints]
-workspace = true
+# C-ABI boundary in c_abi.rs requires minimal unsafe; all logic stays safe.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "warn"
