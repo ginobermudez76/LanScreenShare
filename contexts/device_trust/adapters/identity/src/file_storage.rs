@@ -1,19 +1,24 @@
-//! DER-file identity storage.
+//! DER-file identity storage with optional legacy `.pfx.aes` migration.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use device_trust_app::ports::{IdentityKeyStorage, IdentityMaterial, StoreError};
-use rcgen::{
-    CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, KeyPair, KeyUsagePurpose,
-};
 use shared_kernel::platform;
+
+use crate::certificate::{
+    generate_identity, io_error, restrict_directory, staged_path, validate_identity_material,
+    write_private_file,
+};
+use crate::legacy_pfx::load_legacy_pfx_aes_identity;
 
 /// Stores the identity certificate and private key as DER files.
 #[derive(Debug)]
 pub struct FileIdentityKeyStorage {
     certificate_path: PathBuf,
     key_path: PathBuf,
+    legacy_pfx_aes_path: PathBuf,
+    legacy_key_path: PathBuf,
     cached: Mutex<Option<IdentityMaterial>>,
 }
 
@@ -24,6 +29,8 @@ impl FileIdentityKeyStorage {
         Self {
             certificate_path: directory.join("identity.crt.der"),
             key_path: directory.join("identity.key.der"),
+            legacy_pfx_aes_path: directory.join("identity.pfx.aes"),
+            legacy_key_path: directory.join("identity.key"),
             cached: Mutex::new(None),
         }
     }
@@ -72,36 +79,14 @@ impl FileIdentityKeyStorage {
         Ok(Some(material))
     }
 
-    fn generate_identity() -> Result<IdentityMaterial, StoreError> {
-        let key_pair = KeyPair::generate()
-            .map_err(|error| StoreError::new(format!("cannot generate identity key: {error}")))?;
-
-        let common_name = format!("LanScreenShare-{}", machine_name());
-        let mut params = CertificateParams::new(vec![common_name.clone()])
-            .map_err(|error| StoreError::new(format!("invalid certificate params: {error}")))?;
-        let mut distinguished_name = DistinguishedName::new();
-        distinguished_name.push(DnType::CommonName, common_name);
-        params.distinguished_name = distinguished_name;
-        params.key_usages = vec![
-            KeyUsagePurpose::DigitalSignature,
-            KeyUsagePurpose::KeyEncipherment,
-        ];
-        params.extended_key_usages = vec![
-            ExtendedKeyUsagePurpose::ServerAuth,
-            ExtendedKeyUsagePurpose::ClientAuth,
-        ];
-        let now = time::OffsetDateTime::now_utc();
-        params.not_before = now - time::Duration::minutes(5);
-        params.not_after = now + time::Duration::days(2 * 365);
-
-        let certificate = params.self_signed(&key_pair).map_err(|error| {
-            StoreError::new(format!("cannot create identity certificate: {error}"))
-        })?;
-
-        Ok(IdentityMaterial {
-            certificate_der: certificate.der().to_vec(),
-            private_key_pkcs8_der: key_pair.serialize_der(),
-        })
+    fn try_migrate_legacy(&self) -> Result<Option<IdentityMaterial>, StoreError> {
+        let Some(material) =
+            load_legacy_pfx_aes_identity(&self.legacy_pfx_aes_path, &self.legacy_key_path)?
+        else {
+            return Ok(None);
+        };
+        self.save(&material)?;
+        Ok(Some(material))
     }
 
     fn save(&self, material: &IdentityMaterial) -> Result<(), StoreError> {
@@ -145,8 +130,10 @@ impl IdentityKeyStorage for FileIdentityKeyStorage {
 
         let material = if let Some(material) = self.load()? {
             material
+        } else if let Some(migrated) = self.try_migrate_legacy()? {
+            migrated
         } else {
-            let material = Self::generate_identity()?;
+            let material = generate_identity()?;
             self.save(&material)?;
             material
         };
@@ -165,88 +152,6 @@ impl IdentityKeyStorage for FileIdentityKeyStorage {
         }
         Ok(())
     }
-}
-
-fn machine_name() -> String {
-    std::env::var("HOSTNAME")
-        .or_else(|_| std::env::var("COMPUTERNAME"))
-        .unwrap_or_else(|_| "unknown".to_owned())
-        .replace(' ', "-")
-}
-
-fn staged_path(destination: &Path) -> PathBuf {
-    let mut os = destination.as_os_str().to_os_string();
-    os.push(format!(".{}.tmp", std::process::id()));
-    PathBuf::from(os)
-}
-
-fn validate_identity_material(material: &IdentityMaterial) -> Result<(), StoreError> {
-    let key_pair = KeyPair::try_from(material.private_key_pkcs8_der.as_slice())
-        .map_err(|error| StoreError::new(format!("invalid identity private key DER: {error}")))?;
-    let (trailing, certificate) = x509_parser::parse_x509_certificate(&material.certificate_der)
-        .map_err(|error| StoreError::new(format!("invalid identity certificate DER: {error}")))?;
-    if !trailing.is_empty() {
-        return Err(StoreError::new(
-            "invalid identity certificate DER: unexpected trailing bytes",
-        ));
-    }
-    if certificate.public_key().raw != key_pair.public_key_der() {
-        return Err(StoreError::new(
-            "identity certificate public key does not match private key",
-        ));
-    }
-    Ok(())
-}
-
-fn write_private_file(path: &Path, contents: &[u8]) -> Result<(), StoreError> {
-    // Create with restrictive permissions from the start on Unix and flush to OS.
-    #[cfg(unix)]
-    {
-        use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
-
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(path)
-            .map_err(|error| io_error(&error))?;
-        file.write_all(contents).map_err(|error| io_error(&error))?;
-        file.sync_all().map_err(|error| io_error(&error))?;
-    }
-    #[cfg(not(unix))]
-    {
-        use std::io::Write;
-
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(path)
-            .map_err(|error| io_error(&error))?;
-        file.write_all(contents).map_err(|error| io_error(&error))?;
-        file.sync_all().map_err(|error| io_error(&error))?;
-    }
-    Ok(())
-}
-
-#[cfg(unix)]
-fn restrict_directory(directory: &Path) -> Result<(), StoreError> {
-    use std::os::unix::fs::PermissionsExt;
-
-    std::fs::set_permissions(directory, std::fs::Permissions::from_mode(0o700))
-        .map_err(|error| io_error(&error))
-}
-
-#[cfg(not(unix))]
-#[allow(clippy::unnecessary_wraps)] // same signature as the Unix implementation
-fn restrict_directory(_directory: &Path) -> Result<(), StoreError> {
-    Ok(())
-}
-
-fn io_error(error: &std::io::Error) -> StoreError {
-    StoreError::new(format!("I/O error: {error}"))
 }
 
 #[cfg(test)]
@@ -286,7 +191,6 @@ mod tests {
         let material = store.get_or_create_identity().unwrap();
         assert_ne!(material.certificate_der, Vec::<u8>::new());
         assert_ne!(material.private_key_pkcs8_der, Vec::<u8>::new());
-        // DER SEQUENCE
         assert_eq!(material.certificate_der[0], 0x30);
 
         let reopened = FileIdentityKeyStorage::new(&temp.0);
@@ -323,7 +227,6 @@ mod tests {
         let second = store.get_or_create_identity().unwrap();
         assert_ne!(first.certificate_der, second.certificate_der);
 
-        // The new identity is persisted, not only cached.
         let reopened = FileIdentityKeyStorage::new(&temp.0);
         assert_eq!(reopened.get_or_create_identity().unwrap(), second);
     }
@@ -344,7 +247,6 @@ mod tests {
         let store = FileIdentityKeyStorage::new(&temp.0);
         let valid = store.get_or_create_identity().unwrap();
 
-        // Simulate a partial certificate file left behind on disk.
         std::fs::write(store.certificate_path(), &valid.certificate_der[..12]).unwrap();
 
         let reopened = FileIdentityKeyStorage::new(&temp.0);

@@ -24,22 +24,79 @@ pub fn data_directory() -> Option<PathBuf> {
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
-        resolve_xdg_data_directory(std::env::var_os("XDG_DATA_HOME"), std::env::var_os("HOME"))
+        resolve_xdg_directory(
+            std::env::var_os("XDG_DATA_HOME"),
+            std::env::var_os("HOME"),
+            &[".local", "share"],
+        )
+    }
+}
+
+/// Base directory for per-user roaming configuration, matching .NET's
+/// `Environment.SpecialFolder.ApplicationData` per platform.
+///
+/// - Windows: `%APPDATA%`
+/// - macOS: `~/Library/Application Support`
+/// - Linux/others: `$XDG_CONFIG_HOME` or `~/.config`
+#[must_use]
+pub fn config_directory() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var_os("APPDATA").map(PathBuf::from)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME").map(|home| {
+            PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+        })
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        resolve_xdg_directory(
+            std::env::var_os("XDG_CONFIG_HOME"),
+            std::env::var_os("HOME"),
+            &[".config"],
+        )
+    }
+}
+
+/// Base directory for machine-wide installer defaults, matching .NET's
+/// `Environment.SpecialFolder.CommonApplicationData`.
+///
+/// - Windows: `%PROGRAMDATA%`
+/// - Unix: `/etc`
+#[must_use]
+pub fn common_data_directory() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var_os("PROGRAMDATA").map(PathBuf::from)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Some(PathBuf::from("/etc"))
     }
 }
 
 #[cfg(any(test, not(any(target_os = "windows", target_os = "macos"))))]
-fn resolve_xdg_data_directory(
-    xdg_data_home: Option<std::ffi::OsString>,
+fn resolve_xdg_directory(
+    xdg_override: Option<std::ffi::OsString>,
     home: Option<std::ffi::OsString>,
+    fallback_segments: &[&str],
 ) -> Option<PathBuf> {
-    xdg_data_home
+    xdg_override
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .or_else(|| {
-            home.filter(|value| !value.is_empty())
-                .map(|home_dir| PathBuf::from(home_dir).join(".local").join("share"))
+            home.filter(|value| !value.is_empty()).map(|home_dir| {
+                let mut path = PathBuf::from(home_dir);
+                for segment in fallback_segments {
+                    path.push(segment);
+                }
+                path
+            })
         })
 }
 
@@ -66,22 +123,36 @@ mod tests {
 
         let expected_fallback = PathBuf::from(valid_home).join(".local").join("share");
         assert_eq!(
-            resolve_xdg_data_directory(Some(OsString::from("")), Some(OsString::from(valid_home))),
+            resolve_xdg_directory(
+                Some(OsString::from("")),
+                Some(OsString::from(valid_home)),
+                &[".local", "share"],
+            ),
             Some(expected_fallback.clone())
         );
         assert_eq!(
-            resolve_xdg_data_directory(
+            resolve_xdg_directory(
                 Some(OsString::from("relative/data")),
-                Some(OsString::from(valid_home))
+                Some(OsString::from(valid_home)),
+                &[".local", "share"],
             ),
             Some(expected_fallback)
         );
         assert_eq!(
-            resolve_xdg_data_directory(
+            resolve_xdg_directory(
                 Some(OsString::from(valid_xdg)),
-                Some(OsString::from(valid_home))
+                Some(OsString::from(valid_home)),
+                &[".local", "share"],
             ),
             Some(PathBuf::from(valid_xdg))
+        );
+        assert_eq!(
+            resolve_xdg_directory(None, Some(OsString::from(valid_home)), &[".config"],),
+            Some(PathBuf::from(valid_home).join(".config"))
+        );
+        assert_eq!(
+            resolve_xdg_directory(None, Some(OsString::from(valid_home)), &[".config"],),
+            Some(PathBuf::from(valid_home).join(".config"))
         );
     }
 }
