@@ -9,6 +9,7 @@ use shared_kernel::settings::{AppSettings, SettingsStore, TransmissionPreset};
 use tokio::sync::broadcast;
 use wireless_display_domain::mode::{VirtualDisplayMode, VirtualDisplayModeValidator};
 
+use crate::discovery::DiscoveryService;
 use crate::dto::{
     CaptureSourceDto, CoreEvent, CorrespondingSourceDto, DevicePermissionsDto, DiscoveredDeviceDto,
     FileTransferItemDto, PlatformCapabilitiesDto, SasChallengeDto, StreamTelemetryDto,
@@ -32,6 +33,8 @@ pub enum FacadeError {
     Persistence(String),
     /// The local mTLS identity is unavailable on this device.
     Identity(String),
+    /// LAN discovery could not listen on its UDP port.
+    Discovery(String),
 }
 
 impl std::fmt::Display for FacadeError {
@@ -43,6 +46,7 @@ impl std::fmt::Display for FacadeError {
             }
             Self::DeviceNotFound(fp) => write!(f, "trusted device not found: {fp}"),
             Self::Identity(msg) => write!(f, "local identity error: {msg}"),
+            Self::Discovery(msg) => write!(f, "LAN discovery error: {msg}"),
             Self::Persistence(msg) => write!(f, "settings persistence error: {msg}"),
         }
     }
@@ -52,7 +56,6 @@ impl std::error::Error for FacadeError {}
 
 struct CoreState {
     settings: AppSettings,
-    discovered: Vec<DiscoveredDeviceDto>,
     trusted: Vec<TrustedDeviceDto>,
     sources: Vec<CaptureSourceDto>,
     active_source_id: Option<String>,
@@ -65,6 +68,7 @@ struct CoreState {
 pub struct CoreFacade {
     store: SettingsStore,
     state: Mutex<CoreState>,
+    discovery: DiscoveryService,
     textures: TextureSurfaceRegistry,
     events: broadcast::Sender<CoreEvent>,
 }
@@ -99,7 +103,6 @@ impl CoreFacade {
             store,
             state: Mutex::new(CoreState {
                 settings,
-                discovered: Vec::new(),
                 trusted: Vec::new(),
                 sources: Vec::new(),
                 active_source_id: None,
@@ -111,6 +114,7 @@ impl CoreFacade {
                     supported_modes,
                 },
             }),
+            discovery: DiscoveryService::default(),
             textures: TextureSurfaceRegistry::new(),
             events,
         }
@@ -205,16 +209,33 @@ impl CoreFacade {
             is_hosting: true,
             is_wireless_display_receiver: false,
         };
-        let snapshot = {
-            let mut guard = self.lock();
-            guard
-                .discovered
-                .retain(|existing| existing.ip_address != device.ip_address);
-            guard.discovered.push(device.clone());
-            guard.discovered.clone()
-        };
-        let _ = self.events.send(CoreEvent::DevicesDiscovered(snapshot));
+        self.discovery.add_manual(device.clone());
+        let _ = self
+            .events
+            .send(CoreEvent::DevicesDiscovered(self.discovered_devices()));
         Ok(device)
+    }
+
+    /// Starts listening for LAN announcements on UDP `port`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FacadeError::Discovery`] when the port cannot be opened.
+    pub fn start_discovery(&self, port: u16) -> Result<(), FacadeError> {
+        self.discovery
+            .start(port)
+            .map_err(|err| FacadeError::Discovery(err.to_string()))
+    }
+
+    /// Stops listening for LAN announcements.
+    pub fn stop_discovery(&self) {
+        self.discovery.stop();
+    }
+
+    /// Lists peers announced recently plus manual endpoints.
+    #[must_use]
+    pub fn discovered_devices(&self) -> Vec<DiscoveredDeviceDto> {
+        self.discovery.devices()
     }
 
     /// Computes a 6-digit SAS pairing challenge (ADR-001) from both peer

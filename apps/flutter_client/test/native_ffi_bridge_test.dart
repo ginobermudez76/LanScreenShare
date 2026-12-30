@@ -39,6 +39,9 @@ class _FakeFfiTransport implements FfiJsonTransport {
         },
       });
     }
+    if (op == 'list_discovered_devices') {
+      return jsonEncode(<String, Object?>{'ok': true, 'data': <Object?>[]});
+    }
     if (op == 'register_video_texture') {
       return jsonEncode(<String, Object?>{
         'ok': true,
@@ -71,7 +74,7 @@ void main() {
     );
     expect(device.ipAddress, '192.168.1.55');
     expect(bridge.registerVideoTexture(1920, 1080), 77);
-    expect(transport.calls.length, 3);
+    expect(transport.calls.length, 4);
   });
 
   test('NativeFfiCoreBridge reports the local fingerprint only when the core has one', () async {

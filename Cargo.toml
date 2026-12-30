@@ -63,6 +63,7 @@ screen_sharing_domain = { path = "contexts/screen_sharing/domain" }
 screen_sharing_app = { path = "contexts/screen_sharing/app" }
 wireless_display_domain = { path = "contexts/wireless_display/domain" }
 device_discovery_domain = { path = "contexts/device_discovery/domain" }
+device_discovery_network = { path = "contexts/device_discovery/adapters/network" }
 file_transfer_domain = { path = "contexts/file_transfer/domain" }
 device_trust_identity = { path = "contexts/device_trust/adapters/identity" }
 sha2 = "0.10"

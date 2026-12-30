@@ -7,6 +7,7 @@ on:
       - "crates/ffi_bridge/**"
       - "crates/ios_broadcast_ext/**"
       - "shared_kernel/**"
+      - "contexts/device_discovery/**"
       - "contexts/device_trust/domain/**"
       - "contexts/screen_sharing/domain/**"
       - "contexts/audio/domain/**"
