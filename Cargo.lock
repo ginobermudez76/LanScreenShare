@@ -944,6 +944,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "interop_e2e"
+version = "0.1.0"
+dependencies = [
+ "audio_domain",
+ "audio_network",
+ "device_discovery_domain",
+ "device_trust_domain",
+ "file_transfer_domain",
+ "file_transfer_network",
+ "remote_control_domain",
+ "remote_control_network",
+ "screen_sharing_domain",
+ "screen_sharing_network",
+ "serde",
+ "tokio",
+ "wireless_display_domain",
+ "wireless_display_network",
+]
+
+[[package]]
 name = "ios_broadcast_ext"
 version = "0.1.0"
 dependencies = [
@@ -1001,10 +1021,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
+name = "linux_wayland"
+version = "0.1.0"
+dependencies = [
+ "audio_app",
+ "audio_domain",
+ "remote_control_app",
+ "remote_control_domain",
+ "screen_sharing_domain",
+ "serde",
+]
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "macos_native"
+version = "0.1.0"
+dependencies = [
+ "audio_app",
+ "audio_domain",
+ "remote_control_app",
+ "remote_control_domain",
+ "screen_sharing_domain",
+ "serde",
+]
 
 [[package]]
 name = "memchr"

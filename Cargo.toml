@@ -33,6 +33,9 @@ members = [
     "contexts/device_discovery/adapters/network",
     "crates/ffi_bridge",
     "crates/ios_broadcast_ext",
+    "crates/linux_wayland",
+    "crates/macos_native",
+    "crates/interop_e2e",
 ]
 
 [workspace.package]
