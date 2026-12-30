@@ -77,6 +77,30 @@ pub trait ScreenCaptureService: Send + Sync {
     }
 }
 
+/// Input parameters for [`VideoEncoderService::encode_frame`].
+#[derive(Clone, Copy, Debug)]
+pub struct EncodeFrameRequest<'a> {
+    /// Raw BGRA pixel buffer.
+    pub bgra_data: &'a [u8],
+    /// Frame width in pixels.
+    pub width: i32,
+    /// Frame height in pixels.
+    pub height: i32,
+    /// Whether the encoder must emit a keyframe (IDR).
+    pub force_keyframe: bool,
+}
+
+/// Input parameters for [`VideoDecoderService::try_decode_frame`].
+#[derive(Clone, Copy, Debug)]
+pub struct DecodeFrameRequest<'a> {
+    /// Encoded bitstream or JPEG payload.
+    pub encoded_data: &'a [u8],
+    /// Expected frame width in pixels.
+    pub width: i32,
+    /// Expected frame height in pixels.
+    pub height: i32,
+}
+
 /// Video encoder (`Media Foundation` on Windows, platform codecs elsewhere).
 pub trait VideoEncoderService: Send + Sync {
     /// Codec name.
@@ -96,10 +120,7 @@ pub trait VideoEncoderService: Send + Sync {
     /// Returns [`MediaServiceError`] when the encoder rejects the frame.
     fn encode_frame(
         &mut self,
-        bgra_data: &[u8],
-        width: i32,
-        height: i32,
-        force_keyframe: bool,
+        request: EncodeFrameRequest<'_>,
     ) -> Result<Vec<u8>, MediaServiceError>;
 }
 
@@ -108,10 +129,5 @@ pub trait VideoDecoderService: Send + Sync {
     /// Codec name.
     fn codec_name(&self) -> &str;
     /// Decodes one frame, returning `None` on failure.
-    fn try_decode_frame(
-        &mut self,
-        encoded_data: &[u8],
-        width: i32,
-        height: i32,
-    ) -> Option<DecodedVideoFrame>;
+    fn try_decode_frame(&mut self, request: DecodeFrameRequest<'_>) -> Option<DecodedVideoFrame>;
 }

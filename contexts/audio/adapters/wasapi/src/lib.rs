@@ -17,13 +17,17 @@
 //! expose only `Send`-safe state.
 
 pub mod convert;
+pub mod microphone;
 
 pub use audio_app::ports::{AudioCaptureService, AudioObserver, AudioPlayerService};
+pub use microphone::{MicrophoneCaptureConfig, MicrophoneRolePreference, VirtualMicrophoneCapture};
 
 #[cfg(windows)]
 mod win;
 
 #[cfg(windows)]
 pub use win::capture::WasapiAudioCapture;
+#[cfg(windows)]
+pub use win::microphone::WasapiMicrophoneCapture;
 #[cfg(windows)]
 pub use win::playback::WasapiAudioPlayer;

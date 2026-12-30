@@ -1,0 +1,19 @@
+[package]
+name = "screen_sharing_windows_media"
+description = "Windows Media Foundation H.264 discovery/codec, JPEG LSS1 codec, HWND/GDI capture, and source discovery."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+jpeg-decoder = { version = "0.3", default-features = false }
+jpeg-encoder = "0.6"
+screen_sharing_app.workspace = true
+screen_sharing_domain.workspace = true
+shared_kernel.workspace = true
+
+[lints]
+workspace = true
