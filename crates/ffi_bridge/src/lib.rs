@@ -4,6 +4,7 @@
 pub mod api;
 pub mod dto;
 pub mod facade;
+pub mod mobile;
 pub mod texture;
 
 #[cfg(test)]

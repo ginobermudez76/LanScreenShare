@@ -5,7 +5,9 @@ import '../views/desktop_host_view.dart';
 import '../views/desktop_viewer_view.dart';
 import '../views/discover_view.dart';
 import '../views/file_transfer_view.dart';
+import '../views/mobile_host_view.dart';
 import '../views/settings_view.dart';
+import '../views/touch_viewer_view.dart';
 import '../views/trusted_devices_view.dart';
 import '../views/wireless_display_view.dart';
 
@@ -48,7 +50,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     setState(() => _selectedIndex = index);
   }
 
-  Widget _buildActivePage() {
+  Widget _buildActivePage({required bool expanded}) {
     switch (_selectedIndex) {
       case 0:
         return DiscoverView(
@@ -56,9 +58,13 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           onOpenViewer: () => _selectTab(1),
         );
       case 1:
-        return DesktopViewerView(controller: widget.controller);
+        return expanded
+            ? DesktopViewerView(controller: widget.controller)
+            : TouchViewerView(controller: widget.controller);
       case 2:
-        return DesktopHostView(controller: widget.controller);
+        return expanded
+            ? DesktopHostView(controller: widget.controller)
+            : MobileHostView(controller: widget.controller);
       case 3:
         return TrustedDevicesView(controller: widget.controller);
       case 4:
@@ -101,7 +107,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                 .toList(),
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: _buildActivePage()),
+          Expanded(child: _buildActivePage(expanded: true)),
         ],
       ),
     );
@@ -125,7 +131,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           ),
         ],
       ),
-      body: _buildActivePage(),
+      body: _buildActivePage(expanded: false),
       bottomNavigationBar: NavigationBar(
         selectedIndex: compactIndex,
         onDestinationSelected: _selectTab,

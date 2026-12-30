@@ -1,0 +1,20 @@
+[package]
+name = "ios_broadcast_ext"
+description = "Slim Rust staticlib for iOS ReplayKit Broadcast Upload Extension (< 50 MB RAM, no Flutter/Dart runtime)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+audio_domain.workspace = true
+screen_sharing_domain.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true
