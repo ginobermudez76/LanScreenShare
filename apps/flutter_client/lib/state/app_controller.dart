@@ -24,6 +24,9 @@ class AppController extends ChangeNotifier {
   int _textureId = 0;
   String? _lastError;
 
+  /// Loaded once, the first time a view asks for it.
+  late final Future<String?> localFingerprint = _bridge.localFingerprint();
+
   List<DiscoveredDevice> get discoveredDevices => _bridge.listDiscoveredDevices();
   List<TrustedDevice> get trustedDevices => _bridge.listTrustedDevices();
   List<CaptureSource> get captureSources => _bridge.listCaptureSources();

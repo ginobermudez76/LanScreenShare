@@ -32,6 +32,13 @@ pub struct PlatformCapabilitiesDto {
     pub supports_virtual_display_host: bool,
 }
 
+/// Public part of this device's mTLS identity. The private key never crosses FFI.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LocalIdentityDto {
+    /// Canonical `SHA256:<HEX>` certificate fingerprint.
+    pub fingerprint: String,
+}
+
 /// Peer discovered on the LAN or added manually by IP.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscoveredDeviceDto {

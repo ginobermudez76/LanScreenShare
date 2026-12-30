@@ -7,6 +7,9 @@ import 'package:lan_screen_share_client/bridge/native_ffi_bridge.dart';
 import 'package:lan_screen_share_client/models/core_models.dart';
 
 class _FakeFfiTransport implements FfiJsonTransport {
+  _FakeFfiTransport({this.hasIdentity = true});
+
+  final bool hasIdentity;
   final List<String> calls = <String>[];
 
   @override
@@ -42,8 +45,17 @@ class _FakeFfiTransport implements FfiJsonTransport {
         'data': <String, Object?>{'texture_id': 77},
       });
     }
+    if (op == 'get_local_identity' && hasIdentity) {
+      return jsonEncode(<String, Object?>{
+        'ok': true,
+        'data': <String, Object?>{'fingerprint': 'SHA256:ABCD'},
+      });
+    }
     return jsonEncode(<String, Object?>{'ok': false, 'error': 'unsupported_op'});
   }
+
+  @override
+  Future<String> callJsonInBackground(String requestJson) async => callJson(requestJson);
 }
 
 void main() {
@@ -60,6 +72,15 @@ void main() {
     expect(device.ipAddress, '192.168.1.55');
     expect(bridge.registerVideoTexture(1920, 1080), 77);
     expect(transport.calls.length, 3);
+  });
+
+  test('NativeFfiCoreBridge reports the local fingerprint only when the core has one', () async {
+    final NativeFfiCoreBridge available = NativeFfiCoreBridge(_FakeFfiTransport());
+    final NativeFfiCoreBridge missing =
+        NativeFfiCoreBridge(_FakeFfiTransport(hasIdentity: false));
+
+    expect(await available.localFingerprint(), 'SHA256:ABCD');
+    expect(await missing.localFingerprint(), isNull);
   });
 
   test('CoreBridgeFactory falls back to InMemoryCoreBridge in headless tests', () {

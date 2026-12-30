@@ -30,6 +30,8 @@ pub enum FacadeError {
     DeviceNotFound(String),
     /// Settings could not be persisted to disk.
     Persistence(String),
+    /// The local mTLS identity is unavailable on this device.
+    Identity(String),
 }
 
 impl std::fmt::Display for FacadeError {
@@ -40,6 +42,7 @@ impl std::fmt::Display for FacadeError {
                 f.write_str("virtual display mode is outside supported bounds")
             }
             Self::DeviceNotFound(fp) => write!(f, "trusted device not found: {fp}"),
+            Self::Identity(msg) => write!(f, "local identity error: {msg}"),
             Self::Persistence(msg) => write!(f, "settings persistence error: {msg}"),
         }
     }

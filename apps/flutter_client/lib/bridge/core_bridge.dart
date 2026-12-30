@@ -20,6 +20,9 @@ abstract class CoreBridge {
   AppSettingsModel applyPreset(TransmissionPreset preset);
   void saveSettings(AppSettingsModel settings);
   CorrespondingSourceInfo correspondingSource();
+
+  /// SHA-256 fingerprint of this device's certificate, or `null` when unavailable.
+  Future<String?> localFingerprint();
   int registerVideoTexture(int width, int height);
   void sendClipboardText(String text);
   void dispose();
@@ -201,6 +204,9 @@ class InMemoryCoreBridge implements CoreBridge {
       repositoryUrl: 'https://github.com/ginobermudez76/LanScreenShare',
     );
   }
+
+  @override
+  Future<String?> localFingerprint() async => null;
 
   @override
   int registerVideoTexture(int width, int height) => _nextTextureId++;

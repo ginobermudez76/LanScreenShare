@@ -5,10 +5,14 @@ on:
     branches: [ "main" ]
     paths:
       - "apps/flutter_client/**"
+      - "crates/ffi_bridge/**"
+      - "packaging/macos/**"
       - ".github/workflows/flutter-ci.yml"
   pull_request:
     paths:
       - "apps/flutter_client/**"
+      - "crates/ffi_bridge/**"
+      - "packaging/macos/**"
       - ".github/workflows/flutter-ci.yml"
   workflow_dispatch:
 
@@ -102,3 +106,36 @@ jobs:
       - name: Build iOS Simulator app (no codesign)
         working-directory: apps/flutter_client
         run: flutter build ios --simulator --no-codesign
+
+  macos-app:
+    name: macOS Tests, App & DMG
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Rust toolchain (universal macOS targets)
+        uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
+        with:
+          target: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: "3.50.3"
+          cache: true
+
+      - name: Run macOS Rust tests
+        run: cargo test -p ffi_bridge -p device_trust_identity -p macos_native --locked
+
+      - name: Build and verify .app and .dmg
+        run: packaging/macos/package-macos.sh
+
+      - name: Run Swift runner tests
+        working-directory: apps/flutter_client/macos
+        run: |
+          flutter build macos --debug
+          xcodebuild test -quiet -workspace Runner.xcworkspace -scheme Runner \
+            -configuration Debug -destination "platform=macOS" -derivedDataPath ../build/macos

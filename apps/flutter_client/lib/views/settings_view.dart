@@ -50,11 +50,38 @@ class SettingsView extends StatelessWidget {
                   controller.updateSettings(settings.copyWith(hardwareEncoding: value)),
             ),
             const Divider(height: 32),
+            _LocalFingerprintTile(fingerprint: controller.localFingerprint),
+            const Divider(height: 32),
             Text('Licencia y Fuente Correspondiente', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Text('Licencia: ${legal.spdxLicense} · v${legal.version}'),
             Text('Repositorio: ${legal.repositoryUrl}'),
           ],
+        );
+      },
+    );
+  }
+}
+
+/// Shows the certificate fingerprint other devices see when pairing with this one.
+class _LocalFingerprintTile extends StatelessWidget {
+  const _LocalFingerprintTile({required this.fingerprint});
+
+  final Future<String?> fingerprint;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String?>(
+      future: fingerprint,
+      builder: (BuildContext context, AsyncSnapshot<String?> snapshot) {
+        final bool loading = snapshot.connectionState != ConnectionState.done;
+        return ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Huella de este dispositivo'),
+          subtitle: SelectableText(
+            loading ? 'Cargando…' : snapshot.data ?? 'No disponible',
+            key: const Key('local_fingerprint'),
+          ),
         );
       },
     );

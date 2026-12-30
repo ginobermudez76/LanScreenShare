@@ -51,6 +51,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('AGPL-3.0-only'), findsOneWidget);
+    expect(find.text('No disponible'), findsOneWidget);
     await tester.tap(find.text('Velocidad'));
     await tester.pumpAndSettle();
     expect(controller.settings.preset, TransmissionPreset.speed);

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../models/core_models.dart';
@@ -18,6 +19,9 @@ typedef _FreeStrDart = void Function(Pointer<Uint8> ptr);
 /// Low-level JSON transport between Dart and `crates/ffi_bridge`.
 abstract class FfiJsonTransport {
   String callJson(String requestJson);
+
+  /// Runs [callJson] off the UI isolate, for calls that may wait on the user.
+  Future<String> callJsonInBackground(String requestJson);
 }
 
 /// Live `dart:ffi` transport bound to `libffi_bridge.so` / `ffi_bridge.dll`.
@@ -89,6 +93,19 @@ class DynamicLibraryFfiTransport implements FfiJsonTransport {
     } finally {
       _dealloc(reqPtr, allocLen);
     }
+  }
+
+  @override
+  Future<String> callJsonInBackground(String requestJson) => _callInIsolate(requestJson);
+
+  static Future<String> _callInIsolate(String requestJson) {
+    return Isolate.run(() {
+      final DynamicLibraryFfiTransport? transport = tryLoad();
+      if (transport == null) {
+        throw const FormatException('FFI library unavailable');
+      }
+      return transport.callJson(requestJson);
+    });
   }
 
   static String _readCString(Pointer<Uint8> ptr) {
@@ -251,6 +268,19 @@ class NativeFfiCoreBridge implements CoreBridge {
   }
 
   @override
+  Future<String?> localFingerprint() async {
+    try {
+      final String raw = await _transport.callJsonInBackground(
+        jsonEncode(<String, Object?>{'op': 'get_local_identity'}),
+      );
+      final Object? data = _unwrap(raw);
+      return data is Map<String, Object?> ? data['fingerprint'] as String? : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
   int registerVideoTexture(int width, int height) {
     final Map<String, Object?> data = _invokeMap(<String, Object?>{
       'op': 'register_video_texture',
@@ -267,7 +297,10 @@ class NativeFfiCoreBridge implements CoreBridge {
   void dispose() => _fallback.dispose();
 
   Object? _invokeRaw(Map<String, Object?> payload) {
-    final String raw = _transport.callJson(jsonEncode(payload));
+    return _unwrap(_transport.callJson(jsonEncode(payload)));
+  }
+
+  static Object? _unwrap(String raw) {
     final Object? decoded = jsonDecode(raw);
     if (decoded is! Map<String, Object?>) {
       throw const FormatException('Invalid FFI response envelope');

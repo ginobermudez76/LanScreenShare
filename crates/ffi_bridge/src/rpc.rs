@@ -39,6 +39,8 @@ pub enum RpcRequest {
     GetPlatformCapabilities,
     /// Returns AGPL-3.0-only Corresponding Source metadata.
     GetCorrespondingSource,
+    /// Returns this device's public mTLS identity.
+    GetLocalIdentity,
     /// Loads persisted settings.
     GetSettings,
     /// Persists settings atomically.
@@ -115,6 +117,7 @@ fn handle_request(request: RpcRequest) -> String {
     match request {
         RpcRequest::GetPlatformCapabilities => ok_json(api::get_platform_capabilities()),
         RpcRequest::GetCorrespondingSource => ok_json(api::get_corresponding_source()),
+        RpcRequest::GetLocalIdentity => result_json(api::get_local_identity()),
         RpcRequest::GetSettings => ok_json(api::get_settings()),
         RpcRequest::SaveSettings { settings } => result_json(api::save_settings(*settings)),
         RpcRequest::ApplyPreset { preset } => {

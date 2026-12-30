@@ -84,6 +84,18 @@ La salida se genera en `installer\output\LanScreenShare-Setup.exe`. Si necesitas
 
 ---
 
+### App de escritorio para macOS (en desarrollo)
+
+Requiere macOS 13 o posterior, Xcode, Rust (`rustup`) y Flutter `3.50.3`. La app abre la interfaz con el núcleo Rust y guarda la identidad del equipo en el Keychain; la captura, el audio y el control remoto siguen pendientes (issues `#86` y `#87`).
+
+```bash
+packaging/macos/package-macos.sh
+```
+
+Genera `LanScreenShare.app` y `LanScreenShare.dmg` universales en `dist/macos`. Sin `CODESIGN_IDENTITY` la firma es local (*ad hoc*), así que Gatekeeper bloqueará la app si se descarga en otra Mac. Con `CODESIGN_IDENTITY` y `NOTARY_PROFILE` se firma con Developer ID y se notariza.
+
+---
+
 ## Documentación técnica
 
 - [**`PROJECT_ROADMAP.md`**](PROJECT_ROADMAP.md): Arquitectura detallada, tecnologías, estado actualizado de hitos y diagrama de clases.
