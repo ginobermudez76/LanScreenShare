@@ -4,8 +4,11 @@
 //! `LanScreenShare.Core.Display.VirtualDisplayModels`. File persistence moves
 //! to a repository adapter; this module is pure data.
 
+use serde::{Deserialize, Serialize};
+
 /// One display path as reported by the OS.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct DisplayPathSnapshot {
     /// Adapter LUID, low part.
     pub adapter_luid_low: u32,
@@ -38,7 +41,8 @@ pub struct DisplayPathSnapshot {
 }
 
 /// Backup of the display topology taken before creating the virtual monitor.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct DisplayTopologySnapshot {
     /// Capture time, Unix epoch milliseconds.
     pub captured_at_ms: i64,

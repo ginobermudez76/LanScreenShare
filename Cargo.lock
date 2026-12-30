@@ -2236,6 +2236,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469"
 
 [[package]]
+name = "windows_display_watchdog"
+version = "0.1.0"
+dependencies = [
+ "wireless_display_app",
+ "wireless_display_windows",
+]
+
+[[package]]
 name = "windows_i686_gnu"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2252,6 +2260,16 @@ name = "windows_i686_msvc"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66"
+
+[[package]]
+name = "windows_secure_host"
+version = "0.1.0"
+dependencies = [
+ "device_trust_domain",
+ "serde",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "windows_x86_64_gnu"
@@ -2307,6 +2325,16 @@ dependencies = [
  "serde_json",
  "shared_kernel",
  "tokio",
+ "wireless_display_domain",
+]
+
+[[package]]
+name = "wireless_display_windows"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wireless_display_app",
  "wireless_display_domain",
 ]
 

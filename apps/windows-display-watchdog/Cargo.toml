@@ -1,0 +1,20 @@
+[package]
+name = "windows_display_watchdog"
+description = "Recovery watchdog binary for LanScreenShare virtual displays (Rust port of LanScreenShare.DisplayWatchdog)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "windows-display-watchdog"
+path = "src/main.rs"
+
+[dependencies]
+wireless_display_app = { path = "../../contexts/wireless_display/app" }
+wireless_display_windows = { path = "../../contexts/wireless_display/adapters/windows" }
+
+[lints]
+workspace = true

@@ -29,6 +29,7 @@ members = [
     "contexts/wireless_display/domain",
     "contexts/wireless_display/app",
     "contexts/wireless_display/adapters/network",
+    "contexts/wireless_display/adapters/windows",
     "contexts/device_discovery/domain",
     "contexts/device_discovery/adapters/network",
     "crates/ffi_bridge",
@@ -36,6 +37,8 @@ members = [
     "crates/linux_wayland",
     "crates/macos_native",
     "crates/interop_e2e",
+    "apps/windows-display-watchdog",
+    "apps/windows-secure-host",
 ]
 
 [workspace.package]
