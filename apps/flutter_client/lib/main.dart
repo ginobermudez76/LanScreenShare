@@ -12,7 +12,10 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final CoreBridge bridge = CoreBridgeFactory.create();
   final AppController controller = AppController(bridge);
-  unawaited(MobileRuntimeBootstrap.initializeIfMobile());
+  // Android drops broadcast packets until the bootstrap acquires the MulticastLock.
+  unawaited(
+    MobileRuntimeBootstrap.initializeIfMobile().whenComplete(controller.startDiscovery),
+  );
   runApp(LanScreenShareApp(controller: controller));
 }
 

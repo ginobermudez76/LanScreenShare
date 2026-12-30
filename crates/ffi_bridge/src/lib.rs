@@ -3,6 +3,7 @@
 
 pub mod api;
 pub mod c_abi;
+pub mod discovery;
 pub mod dto;
 pub mod facade;
 pub mod identity;
@@ -148,6 +149,9 @@ mod tests {
             r#"{"op":"add_manual_ip","ip":"192.168.1.99","stream_port":5001}"#,
         );
         assert!(ip_raw.contains("192.168.1.99"));
+
+        let listed_raw = crate::rpc::dispatch_json_command(r#"{"op":"list_discovered_devices"}"#);
+        assert!(listed_raw.contains("192.168.1.99"));
 
         let bad_raw = crate::rpc::dispatch_json_command(
             r#"{"op":"add_manual_ip","ip":"bad-ip","stream_port":5001}"#,

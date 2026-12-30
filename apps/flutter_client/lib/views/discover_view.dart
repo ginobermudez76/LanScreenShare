@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../bridge/core_bridge.dart';
 import '../models/core_models.dart';
 import '../state/app_controller.dart';
 import 'sas_dialog.dart';
@@ -35,7 +36,13 @@ class _DiscoverViewState extends State<DiscoverView> {
   }
 
   Future<void> _pairAndConnect(DiscoveredDevice device) async {
-    final SasChallenge challenge = widget.controller.startPairingSas(device);
+    final SasChallenge challenge;
+    try {
+      challenge = widget.controller.startPairingSas(device);
+    } on PairingUnavailableException catch (err) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err.message)));
+      return;
+    }
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => SasVerificationDialog(challenge: challenge),
@@ -84,28 +91,54 @@ class _DiscoverViewState extends State<DiscoverView> {
                 ],
               ),
               const SizedBox(height: 16),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: devices.length,
-                  separatorBuilder: (BuildContext ctx, int idx) => const Divider(height: 1),
-                  itemBuilder: (BuildContext _, int index) {
-                    final DiscoveredDevice device = devices[index];
-                    return ListTile(
-                      leading: const Icon(Icons.desktop_windows),
-                      title: Text(device.name),
-                      subtitle: Text('${device.ipAddress}:${device.streamPort}'),
-                      trailing: FilledButton(
-                        onPressed: () => _pairAndConnect(device),
-                        child: const Text('Conectar'),
-                      ),
-                    );
-                  },
-                ),
-              ),
+              if (widget.controller.discoveryError case final String reason)
+                _buildDiscoveryError(reason),
+              Expanded(child: _buildDevices(devices)),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildDiscoveryError(String reason) {
+    return ListTile(
+      leading: const Icon(Icons.wifi_off),
+      title: const Text('No se pueden buscar dispositivos en la LAN'),
+      subtitle: Text(reason),
+      trailing: TextButton(
+        onPressed: widget.controller.startDiscovery,
+        child: const Text('Reintentar'),
+      ),
+    );
+  }
+
+  Widget _buildDevices(List<DiscoveredDevice> devices) {
+    if (devices.isEmpty) {
+      return const Center(
+        child: Text('Todavía no se ha encontrado ningún dispositivo en la red.'),
+      );
+    }
+    return ListView.separated(
+      itemCount: devices.length,
+      separatorBuilder: (BuildContext ctx, int idx) => const Divider(height: 1),
+      itemBuilder: (BuildContext _, int index) => _buildDeviceTile(devices[index]),
+    );
+  }
+
+  Widget _buildDeviceTile(DiscoveredDevice device) {
+    return ListTile(
+      leading: Icon(device.isHosting ? Icons.desktop_windows : Icons.cast),
+      title: Text(device.name),
+      subtitle: Text(
+        device.isHosting ? '${device.ipAddress}:${device.streamPort}' : device.ipAddress,
+      ),
+      trailing: device.isHosting
+          ? FilledButton(
+              onPressed: () => _pairAndConnect(device),
+              child: const Text('Conectar'),
+            )
+          : const Text('Pantalla inalámbrica'),
     );
   }
 }

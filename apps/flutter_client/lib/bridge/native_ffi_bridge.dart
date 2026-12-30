@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -123,15 +124,39 @@ class NativeFfiCoreBridge implements CoreBridge {
 
   final FfiJsonTransport _transport;
   final InMemoryCoreBridge _fallback;
-  final List<DiscoveredDevice> _discovered = <DiscoveredDevice>[];
+  final StreamController<void> _discoveryChanges = StreamController<void>.broadcast();
+  List<DiscoveredDevice> _discovered = const <DiscoveredDevice>[];
+  String _lastDiscoveryResponse = '';
+  Timer? _discoveryPoll;
   DisplayModeOption? _activeMode;
 
+  static const Duration _discoveryPollInterval = Duration(seconds: 1);
+
   @override
-  List<DiscoveredDevice> listDiscoveredDevices() {
-    if (_discovered.isEmpty) {
-      return _fallback.listDiscoveredDevices();
+  Stream<void> get discoveryChanges => _discoveryChanges.stream;
+
+  @override
+  void startDiscovery() {
+    _invokeRaw(<String, Object?>{'op': 'start_discovery'});
+    _discoveryPoll ??= Timer.periodic(_discoveryPollInterval, (Timer _) => _refreshDiscovered());
+  }
+
+  @override
+  List<DiscoveredDevice> listDiscoveredDevices() => _discovered;
+
+  void _refreshDiscovered() {
+    final String raw = _transport.callJson('{"op":"list_discovered_devices"}');
+    if (raw == _lastDiscoveryResponse) {
+      return;
     }
-    return List<DiscoveredDevice>.unmodifiable(_discovered);
+    final Object? data = _unwrap(raw);
+    _lastDiscoveryResponse = raw;
+    _discovered = List<DiscoveredDevice>.unmodifiable(
+      (data is List<Object?> ? data : const <Object?>[])
+          .whereType<Map<String, Object?>>()
+          .map(_parseDiscoveredDevice),
+    );
+    _discoveryChanges.add(null);
   }
 
   @override
@@ -141,21 +166,16 @@ class NativeFfiCoreBridge implements CoreBridge {
       'ip': endpoint.ipAddress,
       'stream_port': endpoint.port,
     });
-    final DiscoveredDevice device = DiscoveredDevice(
-      name: (data['name'] as String?) ?? endpoint.ipAddress,
-      ipAddress: (data['ip_address'] as String?) ?? endpoint.ipAddress,
-      streamPort: (data['stream_port'] as int?) ?? endpoint.port,
-      isHosting: (data['is_hosting'] as bool?) ?? false,
-      isWirelessDisplayReceiver: (data['is_wireless_display_receiver'] as bool?) ?? false,
-    );
-    _discovered.removeWhere((DiscoveredDevice d) => d.ipAddress == device.ipAddress);
-    _discovered.add(device);
-    return device;
+    _refreshDiscovered();
+    return _parseDiscoveredDevice(data);
   }
 
   @override
   SasChallenge computeSasChallenge(DiscoveredDevice device) {
-    return _fallback.computeSasChallenge(device);
+    // The core has no pairing handshake yet, so there is no real code to show.
+    throw const PairingUnavailableException(
+      'El emparejamiento seguro todavía no está disponible en esta versión.',
+    );
   }
 
   @override
@@ -187,13 +207,13 @@ class NativeFfiCoreBridge implements CoreBridge {
   }
 
   @override
-  List<CaptureSource> listCaptureSources() => _fallback.listCaptureSources();
+  List<CaptureSource> listCaptureSources() => const <CaptureSource>[];
 
   @override
-  StreamTelemetry currentTelemetry() => _fallback.currentTelemetry();
+  StreamTelemetry currentTelemetry() => const StreamTelemetry();
 
   @override
-  List<FileTransferItem> listFileTransfers() => _fallback.listFileTransfers();
+  List<FileTransferItem> listFileTransfers() => const <FileTransferItem>[];
 
   @override
   WirelessDisplayStatus wirelessDisplayStatus() {
@@ -294,7 +314,15 @@ class NativeFfiCoreBridge implements CoreBridge {
   void sendClipboardText(String text) => _fallback.sendClipboardText(text);
 
   @override
-  void dispose() => _fallback.dispose();
+  void dispose() {
+    final Timer? poll = _discoveryPoll;
+    if (poll != null) {
+      poll.cancel();
+      _invokeRaw(<String, Object?>{'op': 'stop_discovery'});
+    }
+    unawaited(_discoveryChanges.close());
+    _fallback.dispose();
+  }
 
   Object? _invokeRaw(Map<String, Object?> payload) {
     return _unwrap(_transport.callJson(jsonEncode(payload)));
@@ -319,6 +347,16 @@ class NativeFfiCoreBridge implements CoreBridge {
   List<Object?> _invokeList(Map<String, Object?> payload) {
     final Object? data = _invokeRaw(payload);
     return data is List<Object?> ? data : <Object?>[];
+  }
+
+  static DiscoveredDevice _parseDiscoveredDevice(Map<String, Object?> map) {
+    return DiscoveredDevice(
+      name: (map['name'] as String?) ?? '',
+      ipAddress: (map['ip_address'] as String?) ?? '',
+      streamPort: (map['stream_port'] as int?) ?? 5001,
+      isHosting: (map['is_hosting'] as bool?) ?? false,
+      isWirelessDisplayReceiver: (map['is_wireless_display_receiver'] as bool?) ?? false,
+    );
   }
 
   static TrustedDevice _parseTrustedDevice(Map<String, Object?> map) {

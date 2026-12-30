@@ -60,6 +60,12 @@ pub enum RpcRequest {
         /// Stream port (default 5001).
         stream_port: u16,
     },
+    /// Starts listening for LAN announcements.
+    StartDiscovery,
+    /// Stops listening for LAN announcements.
+    StopDiscovery,
+    /// Lists discovered and manual devices.
+    ListDiscoveredDevices,
     /// Lists trusted devices.
     ListTrustedDevices,
     /// Updates granular permissions for one trusted device.
@@ -126,6 +132,12 @@ fn handle_request(request: RpcRequest) -> String {
         RpcRequest::AddManualIp { ip, stream_port } => {
             result_json(api::add_manual_ip(&ip, stream_port))
         }
+        RpcRequest::StartDiscovery => result_json(api::start_discovery()),
+        RpcRequest::StopDiscovery => {
+            api::stop_discovery();
+            ok_json(())
+        }
+        RpcRequest::ListDiscoveredDevices => ok_json(api::list_discovered_devices()),
         RpcRequest::ListTrustedDevices => ok_json(api::list_trusted_devices()),
         RpcRequest::UpdateDevicePermissions {
             fingerprint,

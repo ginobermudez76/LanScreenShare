@@ -12,11 +12,13 @@ publish.workspace = true
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
+device_discovery_domain.workspace = true
+device_discovery_network.workspace = true
 device_trust_domain.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 shared_kernel.workspace = true
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["net", "rt-multi-thread", "sync", "time"] }
 wireless_display_domain.workspace = true
 
 # The Keychain identity pulls native crypto, so only the macOS bridge links it.

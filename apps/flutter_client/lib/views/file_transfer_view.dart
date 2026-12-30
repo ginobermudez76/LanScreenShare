@@ -23,10 +23,13 @@ class FileTransferView extends StatelessWidget {
               Text('Transferencia de archivos (LSFT)', style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 12),
               Expanded(
-                child: ListView.builder(
-                  itemCount: items.length,
-                  itemBuilder: (BuildContext _, int index) => _buildTransferTile(items[index]),
-                ),
+                child: items.isEmpty
+                    ? const Center(child: Text('No hay transferencias.'))
+                    : ListView.builder(
+                        itemCount: items.length,
+                        itemBuilder: (BuildContext _, int index) =>
+                            _buildTransferTile(items[index]),
+                      ),
               ),
             ],
           ),

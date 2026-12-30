@@ -2,10 +2,27 @@ import 'dart:async';
 
 import '../models/core_models.dart';
 
+/// Thrown when no verified SAS code can be obtained for a device.
+class PairingUnavailableException implements Exception {
+  const PairingUnavailableException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Form-factor-agnostic contract between Flutter UI and `crates/ffi_bridge`.
 abstract class CoreBridge {
+  /// Emits whenever [listDiscoveredDevices] changes on its own.
+  Stream<void> get discoveryChanges;
+
+  /// Starts looking for LAN devices. Throws [FormatException] when it cannot.
+  void startDiscovery();
   List<DiscoveredDevice> listDiscoveredDevices();
   DiscoveredDevice addManualEndpoint(ManualEndpoint endpoint);
+
+  /// Throws [PairingUnavailableException] instead of returning an unverified code.
   SasChallenge computeSasChallenge(DiscoveredDevice device);
   List<TrustedDevice> listTrustedDevices();
   void updateDevicePermissions(DeviceFingerprint fingerprint, DevicePermissions permissions);
@@ -91,6 +108,12 @@ class InMemoryCoreBridge implements CoreBridge {
   int _nextTextureId = 1;
   String lastClipboardSent = '';
   final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get discoveryChanges => _changes.stream;
+
+  @override
+  void startDiscovery() {}
 
   @override
   List<DiscoveredDevice> listDiscoveredDevices() => List<DiscoveredDevice>.unmodifiable(_discovered);

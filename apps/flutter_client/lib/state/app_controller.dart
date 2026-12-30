@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../bridge/core_bridge.dart';
@@ -12,9 +14,11 @@ class AppController extends ChangeNotifier {
       _selectedSourceId = sources.first.id;
     }
     _textureId = _bridge.registerVideoTexture(1920, 1080);
+    _discoverySubscription = _bridge.discoveryChanges.listen((void _) => notifyListeners());
   }
 
   final CoreBridge _bridge;
+  late final StreamSubscription<void> _discoverySubscription;
   late AppSettingsModel _settings;
   String? _selectedSourceId;
   bool _isHosting = false;
@@ -23,6 +27,7 @@ class AppController extends ChangeNotifier {
   String? _connectedPeerIp;
   int _textureId = 0;
   String? _lastError;
+  String? _discoveryError;
 
   /// Loaded once, the first time a view asks for it.
   late final Future<String?> localFingerprint = _bridge.localFingerprint();
@@ -42,6 +47,20 @@ class AppController extends ChangeNotifier {
   String? get connectedPeerIp => _connectedPeerIp;
   int get textureId => _textureId;
   String? get lastError => _lastError;
+
+  /// Why LAN discovery is not running, or `null` when it is.
+  String? get discoveryError => _discoveryError;
+
+  /// Looks for LAN devices; can be called again after a failure.
+  void startDiscovery() {
+    try {
+      _bridge.startDiscovery();
+      _discoveryError = null;
+    } on FormatException catch (err) {
+      _discoveryError = err.message;
+    }
+    notifyListeners();
+  }
 
   bool addManualEndpoint(ManualEndpoint endpoint) {
     try {
@@ -127,6 +146,7 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    unawaited(_discoverySubscription.cancel());
     _bridge.dispose();
     super.dispose();
   }

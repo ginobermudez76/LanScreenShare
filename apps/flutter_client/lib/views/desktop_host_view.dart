@@ -38,6 +38,8 @@ class DesktopHostView extends StatelessWidget {
               const SizedBox(height: 16),
               Text('Fuentes de captura', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
+              if (sources.isEmpty)
+                const Text('Este equipo todavía no ofrece fuentes de captura.'),
               Expanded(
                 child: ListView.builder(
                   itemCount: sources.length,

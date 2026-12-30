@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
+use device_discovery_domain::discovery::DEFAULT_DISCOVERY_PORT;
 use device_trust_domain::sas::PairingCredentials;
 use shared_kernel::settings::{AppSettings, TransmissionPreset};
 use wireless_display_domain::mode::VirtualDisplayMode;
@@ -87,6 +88,26 @@ pub fn apply_transmission_preset(preset: TransmissionPreset) -> Result<AppSettin
 /// Returns [`FacadeError::InvalidIpAddress`] when `ip` is invalid.
 pub fn add_manual_ip(ip: &str, stream_port: u16) -> Result<DiscoveredDeviceDto, FacadeError> {
     core().add_manual_ip_target(ip, stream_port)
+}
+
+/// Starts listening for LAN announcements (UDP 5000).
+///
+/// # Errors
+///
+/// Returns [`FacadeError::Discovery`] when the port cannot be opened.
+pub fn start_discovery() -> Result<(), FacadeError> {
+    core().start_discovery(DEFAULT_DISCOVERY_PORT)
+}
+
+/// Stops listening for LAN announcements.
+pub fn stop_discovery() {
+    core().stop_discovery();
+}
+
+/// Lists peers announced recently plus manual endpoints.
+#[must_use]
+pub fn list_discovered_devices() -> Vec<DiscoveredDeviceDto> {
+    core().discovered_devices()
 }
 
 /// Computes a 6-digit SAS pairing challenge (ADR-001).
