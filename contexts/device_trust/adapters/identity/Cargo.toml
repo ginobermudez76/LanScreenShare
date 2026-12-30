@@ -28,7 +28,7 @@ windows = { version = "0.58", features = [
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 keyring = { version = "3", default-features = false, features = [
     "apple-native",
-    "sync-secret-service",
+    "async-secret-service",
     "crypto-rust",
 ] }
 
