@@ -1,0 +1,47 @@
+name: Flutter CI - Analyze & Widget Tests
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "apps/flutter_client/**"
+      - ".github/workflows/flutter-ci.yml"
+  pull_request:
+    paths:
+      - "apps/flutter_client/**"
+      - ".github/workflows/flutter-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    name: Flutter Analyze & Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        working-directory: apps/flutter_client
+        run: flutter pub get
+
+      - name: Static analysis
+        working-directory: apps/flutter_client
+        run: flutter analyze --fatal-infos
+
+      - name: Widget and unit tests
+        working-directory: apps/flutter_client
+        run: flutter test

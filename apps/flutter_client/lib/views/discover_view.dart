@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+
+import '../models/core_models.dart';
+import '../state/app_controller.dart';
+import 'sas_dialog.dart';
+
+/// Shared LAN discovery and first-class manual IP connection view.
+class DiscoverView extends StatefulWidget {
+  const DiscoverView({
+    super.key,
+    required this.controller,
+    required this.onOpenViewer,
+  });
+
+  final AppController controller;
+  final VoidCallback onOpenViewer;
+
+  @override
+  State<DiscoverView> createState() => _DiscoverViewState();
+}
+
+class _DiscoverViewState extends State<DiscoverView> {
+  final TextEditingController _ipController = TextEditingController();
+
+  @override
+  void dispose() {
+    _ipController.dispose();
+    super.dispose();
+  }
+
+  void _submitManualIp() {
+    if (widget.controller.addManualEndpoint(ManualEndpoint(ipAddress: _ipController.text))) {
+      _ipController.clear();
+    }
+  }
+
+  Future<void> _pairAndConnect(DiscoveredDevice device) async {
+    final SasChallenge challenge = widget.controller.startPairingSas(device);
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => SasVerificationDialog(challenge: challenge),
+    );
+    if (confirmed == true) {
+      widget.controller.connectViewer(device);
+      widget.onOpenViewer();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (BuildContext context, Widget? _) {
+        final List<DiscoveredDevice> devices = widget.controller.discoveredDevices;
+        final String? error = widget.controller.lastError;
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('Dispositivos en la LAN', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      key: const Key('manual_ip_field'),
+                      controller: _ipController,
+                      decoration: InputDecoration(
+                        labelText: 'Conexión manual por IP (ej. 192.168.1.50)',
+                        errorText: error,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onSubmitted: (String _) => _submitManualIp(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    key: const Key('add_ip_button'),
+                    onPressed: _submitManualIp,
+                    icon: const Icon(Icons.add_link),
+                    label: const Text('Agregar IP'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: devices.length,
+                  separatorBuilder: (BuildContext ctx, int idx) => const Divider(height: 1),
+                  itemBuilder: (BuildContext _, int index) {
+                    final DiscoveredDevice device = devices[index];
+                    return ListTile(
+                      leading: const Icon(Icons.desktop_windows),
+                      title: Text(device.name),
+                      subtitle: Text('${device.ipAddress}:${device.streamPort}'),
+                      trailing: FilledButton(
+                        onPressed: () => _pairAndConnect(device),
+                        child: const Text('Conectar'),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

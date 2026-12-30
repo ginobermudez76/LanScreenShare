@@ -1,0 +1,22 @@
+[package]
+name = "ffi_bridge"
+description = "Form-factor-agnostic FFI facade (flutter_rust_bridge-ready) exposing the Rust core to apps/flutter_client."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+device_trust_domain.workspace = true
+serde.workspace = true
+shared_kernel.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+wireless_display_domain.workspace = true
+
+[lints]
+workspace = true
