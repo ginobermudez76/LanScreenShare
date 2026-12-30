@@ -257,7 +257,10 @@ namespace LanScreenShare.Desktop
             WireButtonClick("DisconnectButton", DisconnectButton_Click);
 
             WireButtonClick("HelpButton", (s, e) =>
-                UpdateStatus("Ayuda: Presiona 'Transmitir mi pantalla' o 'Buscar dispositivos' en tu red.", "#3B82F6"));
+            {
+                UpdateStatus("Ayuda: Presiona 'Transmitir mi pantalla' o 'Buscar dispositivos' en tu red.", "#3B82F6");
+                AboutLicenseWindow.ShowIfVisible(this);
+            });
 
             var switchMonitorBtn = this.FindControl<Button>("SwitchMonitorButton");
             if (switchMonitorBtn != null)

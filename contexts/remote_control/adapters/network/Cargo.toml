@@ -4,6 +4,8 @@ description = "Network adapter for the control channel: LSI2 input and LSDC disp
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [dependencies]

@@ -4,6 +4,8 @@ description = "Screen sharing domain: stream telemetry and adaptive bitrate rule
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [dependencies]

@@ -4,6 +4,8 @@ description = "Network adapter for wireless display signaling (port 5005): lengt
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [dependencies]

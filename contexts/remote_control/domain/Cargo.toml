@@ -4,6 +4,8 @@ description = "Remote control domain: input events and the LSI2 wire codec."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [lints]

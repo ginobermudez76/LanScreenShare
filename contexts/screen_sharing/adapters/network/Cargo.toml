@@ -4,6 +4,8 @@ description = "Network adapter for the primary video channel: session handshake 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [dependencies]

@@ -90,5 +90,16 @@ La salida se genera en `installer\output\LanScreenShare-Setup.exe`. Si necesitas
 - [**`docs/adr/ADR-001-SESSION-SECURITY-AND-PAIRING.md`**](docs/adr/ADR-001-SESSION-SECURITY-AND-PAIRING.md): Arquitectura de seguridad de sesión, autenticación mutua (mTLS) y emparejamiento.
 - [**`docs/adr/ADR-002-UAC-AND-SECURE-DESKTOP-HANDLING.md`**](docs/adr/ADR-002-UAC-AND-SECURE-DESKTOP-HANDLING.md): Manejo de UAC, Winlogon y escritorio seguro.
 - [**`docs/adr/ADR-003-ANDROID-HOST-AND-VIEWER-ARCHITECTURE.md`**](docs/adr/ADR-003-ANDROID-HOST-AND-VIEWER-ARCHITECTURE.md): Arquitectura de Android (.NET 9 + Avalonia UI) para modos Emisor y Visor.
+- [**`docs/adr/ADR-004-RUST-FLUTTER-DESKTOP-MIGRATION.md`**](docs/adr/ADR-004-RUST-FLUTTER-DESKTOP-MIGRATION.md) y [**`docs/adr/ADR-005-ASYNC-RUNTIME-AND-TLS.md`**](docs/adr/ADR-005-ASYNC-RUNTIME-AND-TLS.md): Arquitectura hexagonal del núcleo Rust + Flutter y runtime `tokio` / `rustls`.
+- [**`docs/adr/ADR-006-OPEN-SOURCE-LICENSING-AGPLV3.md`**](docs/adr/ADR-006-OPEN-SOURCE-LICENSING-AGPLV3.md): Adopción de `AGPL-3.0-only`, compilación limpia de `libSkiaSharp` sin DNG y verificación *fail-closed* de terceros.
 - [**`docs/PLAN_REFINAMIENTO_ARQUITECTURA_Y_UI.md`**](docs/PLAN_REFINAMIENTO_ARQUITECTURA_Y_UI.md): Plan histórico de refinamiento arquitectónico y mejoras de UI.
-- [**`THIRD-PARTY-NOTICES.md`**](THIRD-PARTY-NOTICES.md) y [**`docs/legal/`**](docs/legal/LICENSE-AUDIT.md): Avisos consolidados de software de terceros, fuentes tipográficas, componentes nativos (`libSkiaSharp` sin DNG, ANGLE, HarfBuzzSharp, Virtual Display Driver) y auditoría documental de licencias.
+- [**`CONTRIBUTING.md`**](CONTRIBUTING.md) y [**`CONTRIBUTORS.md`**](CONTRIBUTORS.md): Guía de contribución, estándares de calidad (`10/10` CodeScene, SonarQube) y autores del proyecto.
+
+---
+
+## Licencia y Código Fuente Correspondiente
+
+**LanScreenShare** es software libre licenciado exclusivamente bajo la **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)**. Consulta el texto completo en [**`LICENSE`**](LICENSE).
+
+- **Oferta de Código Fuente Correspondiente (`AGPL §§ 6 y 13`)**: el código fuente completo de esta aplicación está disponible en https://github.com/ginobermudez76/LanScreenShare (cada binario publicado incrusta su hash exacto de commit Git y expone el enlace correspondiente en el diálogo **Ayuda → Acerca de LanScreenShare · Licencia y Código Fuente**). El archivo de *Corresponding Source* de la biblioteca nativa `libSkiaSharp.dll` (`win-x64`, compilada sin Adobe DNG SDK ni Google PIEX) se distribuye junto al release inmutable [`skia-nodng-4.152.1-r1`](https://github.com/ginobermudez76/LanScreenShare/releases/tag/skia-nodng-4.152.1-r1).
+- **Avisos de terceros**: las bibliotecas permisivas, fuentes tipográficas (`Inter` bajo `SIL Open Font License 1.1`), controladores opcionales (`Virtual-Display-Driver` bajo `MIT`) y componentes nativos conservan sus licencias originales detalladas en [**`THIRD-PARTY-NOTICES.md`**](THIRD-PARTY-NOTICES.md), la carpeta [`licenses/`](licenses/) y el expediente documental en [`docs/legal/`](docs/legal/LICENSE-AUDIT.md).

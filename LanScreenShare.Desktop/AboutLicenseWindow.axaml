@@ -1,0 +1,226 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="680" d:DesignHeight="580"
+        x:Class="LanScreenShare.Desktop.AboutLicenseWindow"
+        Title="Ayuda, Licencia AGPL-3.0 y Código Fuente"
+        Width="680" Height="580"
+        MinWidth="600" MinHeight="520"
+        CanResize="False"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        WindowStartupLocation="CenterOwner">
+
+  <Border Background="#121822"
+          BorderBrush="#222C3C"
+          BorderThickness="1"
+          CornerRadius="16"
+          ClipToBounds="True">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+      <!-- Header -->
+      <Grid x:Name="HeaderDragGrid"
+            Grid.Row="0"
+            ColumnDefinitions="Auto,*,Auto"
+            Margin="24,20,24,14"
+            Background="Transparent">
+        <Border Grid.Column="0"
+                Width="40" Height="40"
+                CornerRadius="10"
+                Background="#1C2B45"
+                BorderBrush="#293F63"
+                BorderThickness="1"
+                VerticalAlignment="Center"
+                Margin="0,0,14,0">
+          <PathIcon Data="{StaticResource IconInfoCircle}"
+                    Width="18" Height="18"
+                    Foreground="#60A5FA"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"/>
+        </Border>
+
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="Acerca de LanScreenShare · Licencia y Código Fuente"
+                     FontSize="17"
+                     FontWeight="Bold"
+                     Foreground="#F8FAFC"/>
+          <TextBlock x:Name="VersionSummaryText"
+                     Text="Versión 1.0.0 · AGPL-3.0-only"
+                     FontSize="12"
+                     Foreground="#94A3B8"/>
+        </StackPanel>
+
+        <Button Grid.Column="2"
+                x:Name="CloseWindowButton"
+                Background="#1D2532"
+                BorderBrush="#2A3446"
+                BorderThickness="1"
+                Width="34" Height="34"
+                CornerRadius="8"
+                Cursor="Hand"
+                ToolTip.Tip="Cerrar (Esc)">
+          <PathIcon Data="{StaticResource IconClose}"
+                    Width="13" Height="13"
+                    Foreground="#CBD5E1"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"/>
+        </Button>
+      </Grid>
+
+      <!-- Content -->
+      <ScrollViewer Grid.Row="1" Padding="24,4,24,12">
+        <StackPanel Spacing="14">
+
+          <!-- Quick Usage & Shortcuts -->
+          <Border Background="#161E2B"
+                  BorderBrush="#243044"
+                  BorderThickness="1"
+                  CornerRadius="12"
+                  Padding="16,12">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Guía rápida y atajos"
+                         FontSize="13.5"
+                         FontWeight="SemiBold"
+                         Foreground="#E2E8F0"/>
+              <TextBlock Text="• Usa 'Transmitir mi pantalla' para emitir vídeo/audio cifrado con mTLS o 'Buscar dispositivos' para conectarte como visor."
+                         FontSize="12"
+                         Foreground="#CBD5E1"
+                         TextWrapping="Wrap"/>
+              <TextBlock Text="• Atajos en visor: F11 (Pantalla completa), Ctrl+Alt+L (Modo Juego 3D con captura relativa de ratón), Esc (Salir de pantalla completa)."
+                         FontSize="12"
+                         Foreground="#94A3B8"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+
+          <!-- AGPL-3.0-only License Notice -->
+          <Border Background="#161E2B"
+                  BorderBrush="#243044"
+                  BorderThickness="1"
+                  CornerRadius="12"
+                  Padding="16,12">
+            <StackPanel Spacing="7">
+              <TextBlock Text="Licencia de Software Libre — GNU AGPL v3.0 (AGPL-3.0-only)"
+                         FontSize="13.5"
+                         FontWeight="SemiBold"
+                         Foreground="#60A5FA"/>
+              <TextBlock Text="Copyright (C) 2026 LanScreenShare Contributors. Este programa es software libre: puedes redistribuirlo y/o modificarlo exclusivamente bajo los términos de la GNU Affero General Public License versión 3 publicada por la Free Software Foundation. Se distribuye SIN NINGUNA GARANTÍA."
+                         FontSize="12"
+                         Foreground="#CBD5E1"
+                         TextWrapping="Wrap"/>
+              <TextBlock Text="Los componentes de terceros, fuentes tipográficas (Inter bajo SIL OFL 1.1), controladores opcionales y bibliotecas nativas conservan sus licencias originales en THIRD-PARTY-NOTICES.md y la carpeta licenses/."
+                         FontSize="11.5"
+                         Foreground="#94A3B8"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+
+          <!-- Corresponding Source Offer (AGPL §6 & §13) -->
+          <Border Background="#161E2B"
+                  BorderBrush="#293F63"
+                  BorderThickness="1"
+                  CornerRadius="12"
+                  Padding="16,12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Oferta de Código Fuente Correspondiente (AGPL §§ 6 y 13)"
+                         FontSize="13.5"
+                         FontWeight="SemiBold"
+                         Foreground="#34D399"/>
+              <TextBlock Text="Conforme a las secciones 6 y 13 de GNU AGPLv3, tanto los destinatarios del binario como los usuarios que interactúan por red disponen del código fuente exacto correspondiente a esta compilación y a su biblioteca nativa libSkiaSharp libre de DNG:"
+                         FontSize="11.5"
+                         Foreground="#CBD5E1"
+                         TextWrapping="Wrap"/>
+
+              <Border Background="#0F141D"
+                      BorderBrush="#222C3C"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="10,8">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Fuente correspondiente de esta compilación:"
+                             FontSize="11"
+                             Foreground="#94A3B8"/>
+                  <SelectableTextBlock x:Name="AppSourceUrlText"
+                                       Text="https://github.com/ginobermudez76/LanScreenShare"
+                                       FontSize="11.5"
+                                       Foreground="#93C5FD"
+                                       TextWrapping="Wrap"/>
+                  <TextBlock Text="Fuente correspondiente de libSkiaSharp (win-x64, sin DNG):"
+                             FontSize="11"
+                             Margin="0,4,0,0"
+                             Foreground="#94A3B8"/>
+                  <SelectableTextBlock x:Name="SkiaSourceUrlText"
+                                       Text="https://github.com/ginobermudez76/LanScreenShare/releases/tag/skia-nodng-4.152.1-r1"
+                                       FontSize="11.5"
+                                       Foreground="#93C5FD"
+                                       TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="OpenSourceRepoButton"
+                        Content="Abrir código fuente"
+                        Background="#2563EB"
+                        Foreground="White"
+                        FontSize="12"
+                        FontWeight="SemiBold"
+                        Padding="12,7"
+                        CornerRadius="8"
+                        Cursor="Hand"/>
+                <Button x:Name="CopySourceUrlButton"
+                        Content="Copiar enlace de fuente"
+                        Background="#1F2937"
+                        BorderBrush="#334155"
+                        BorderThickness="1"
+                        Foreground="#E2E8F0"
+                        FontSize="12"
+                        Padding="12,7"
+                        CornerRadius="8"
+                        Cursor="Hand"/>
+                <Button x:Name="OpenNoticesButton"
+                        Content="Ver avisos de terceros"
+                        Background="#1F2937"
+                        BorderBrush="#334155"
+                        BorderThickness="1"
+                        Foreground="#E2E8F0"
+                        FontSize="12"
+                        Padding="12,7"
+                        CornerRadius="8"
+                        Cursor="Hand"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Footer -->
+      <Border Grid.Row="2"
+              Background="#0F141D"
+              BorderBrush="#1E2633"
+              BorderThickness="0,1,0,0"
+              Padding="24,12">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="FeedbackText"
+                     Grid.Column="0"
+                     Text="Licencia local: LICENSE · Avisos: THIRD-PARTY-NOTICES.md"
+                     FontSize="11.5"
+                     Foreground="#94A3B8"
+                     VerticalAlignment="Center"/>
+          <Button x:Name="OpenLicenseButton"
+                  Grid.Column="1"
+                  Content="Ver texto AGPL-3.0"
+                  Background="#1D2532"
+                  BorderBrush="#2E3B52"
+                  BorderThickness="1"
+                  Foreground="#E2E8F0"
+                  FontSize="12"
+                  Padding="12,7"
+                  CornerRadius="8"
+                  Cursor="Hand"/>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

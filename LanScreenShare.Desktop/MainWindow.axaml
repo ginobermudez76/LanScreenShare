@@ -176,14 +176,14 @@
                             FontSize="12"
                             Cursor="Hand"/>
 
-                    <!-- Ayuda Button -->
+                    <!-- Ayuda y Licencia Button -->
                     <Button x:Name="HelpButton"
                             Background="Transparent"
                             BorderThickness="0"
                             Padding="10,7"
                             CornerRadius="8"
                             Cursor="Hand"
-                            ToolTip.Tip="Comparte tu pantalla en red local con cifrado mTLS, audio WASAPI y control remoto de baja latencia. Atajos: F11 (Pantalla completa), Ctrl+Alt+L (Modo Juego 3D).">
+                            ToolTip.Tip="Ayuda rápida, atajos (F11 / Ctrl+Alt+L), licencia GNU AGPL-3.0 y código fuente correspondiente.">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <PathIcon Data="{StaticResource IconHelpCircle}" Width="15" Height="15" Foreground="#94A3B8" VerticalAlignment="Center"/>
                             <TextBlock Text="Ayuda" FontSize="12.5" FontWeight="Medium" Foreground="#CBD5E1" VerticalAlignment="Center"/>
