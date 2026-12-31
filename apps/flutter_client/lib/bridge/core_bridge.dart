@@ -2,9 +2,9 @@ import 'dart:async';
 
 import '../models/core_models.dart';
 
-/// Thrown when no verified SAS code can be obtained for a device.
-class PairingUnavailableException implements Exception {
-  const PairingUnavailableException(this.message);
+/// Thrown when a device could not be paired; [message] is meant for the user.
+class PairingException implements Exception {
+  const PairingException(this.message);
 
   final String message;
 
@@ -22,8 +22,22 @@ abstract class CoreBridge {
   List<DiscoveredDevice> listDiscoveredDevices();
   DiscoveredDevice addManualEndpoint(ManualEndpoint endpoint);
 
-  /// Throws [PairingUnavailableException] instead of returning an unverified code.
-  SasChallenge computeSasChallenge(DiscoveredDevice device);
+  /// Connects to [device] and returns the code to compare on both screens, or
+  /// `null` when both devices already trust each other.
+  ///
+  /// Throws [PairingException] instead of returning an unverified code.
+  Future<SasChallenge?> beginPairing(DiscoveredDevice device);
+
+  /// Confirms the code and waits until the user of the other device accepts.
+  ///
+  /// Throws [PairingException] when the other device declines or goes away.
+  Future<void> confirmPairing();
+
+  /// Rejects the code of the pairing in progress.
+  Future<void> cancelPairing();
+
+  /// Whether a paired host can already be watched.
+  bool get supportsLiveViewing;
   List<TrustedDevice> listTrustedDevices();
   void updateDevicePermissions(DeviceFingerprint fingerprint, DevicePermissions permissions);
   void revokeDevice(DeviceFingerprint fingerprint);
@@ -135,7 +149,16 @@ class InMemoryCoreBridge implements CoreBridge {
   }
 
   @override
-  SasChallenge computeSasChallenge(DiscoveredDevice device) {
+  bool get supportsLiveViewing => true;
+
+  @override
+  Future<void> confirmPairing() async {}
+
+  @override
+  Future<void> cancelPairing() async {}
+
+  @override
+  Future<SasChallenge?> beginPairing(DiscoveredDevice device) async {
     return SasChallenge(
       peerName: device.name,
       peerFingerprint: 'SHA256:${device.ipAddress}',

@@ -12,13 +12,16 @@ use wireless_display_domain::mode::{VirtualDisplayMode, VirtualDisplayModeValida
 use crate::discovery::DiscoveryService;
 use crate::dto::{
     CaptureSourceDto, CoreEvent, CorrespondingSourceDto, DevicePermissionsDto, DiscoveredDeviceDto,
-    FileTransferItemDto, PlatformCapabilitiesDto, SasChallengeDto, StreamTelemetryDto,
-    TrustedDeviceDto, WirelessDisplayStatusDto,
+    FileTransferItemDto, PairingStepDto, PlatformCapabilitiesDto, SasChallengeDto,
+    StreamTelemetryDto, TrustedDeviceDto, WirelessDisplayStatusDto,
 };
+use crate::pairing::{PairingFailure, PairingService, PairingTarget};
 use crate::texture::{GpuTextureDescriptor, TextureBackend, TextureSurfaceRegistry};
 
 /// Capacity of the reactive broadcast channel towards Flutter.
 const EVENT_CHANNEL_CAPACITY: usize = 64;
+/// Hosts verified by their code, stored next to the settings.
+const KNOWN_HOSTS_FILE: &str = "known_hosts.json";
 
 /// Error returned by FFI facade commands.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +38,8 @@ pub enum FacadeError {
     Identity(String),
     /// LAN discovery could not listen on its UDP port.
     Discovery(String),
+    /// A host could not be paired.
+    Pairing(PairingFailure),
 }
 
 impl std::fmt::Display for FacadeError {
@@ -47,12 +52,19 @@ impl std::fmt::Display for FacadeError {
             Self::DeviceNotFound(fp) => write!(f, "trusted device not found: {fp}"),
             Self::Identity(msg) => write!(f, "local identity error: {msg}"),
             Self::Discovery(msg) => write!(f, "LAN discovery error: {msg}"),
+            Self::Pairing(failure) => write!(f, "{failure}"),
             Self::Persistence(msg) => write!(f, "settings persistence error: {msg}"),
         }
     }
 }
 
 impl std::error::Error for FacadeError {}
+
+impl From<PairingFailure> for FacadeError {
+    fn from(failure: PairingFailure) -> Self {
+        Self::Pairing(failure)
+    }
+}
 
 struct CoreState {
     settings: AppSettings,
@@ -69,6 +81,7 @@ pub struct CoreFacade {
     store: SettingsStore,
     state: Mutex<CoreState>,
     discovery: DiscoveryService,
+    pairing: PairingService,
     textures: TextureSurfaceRegistry,
     events: broadcast::Sender<CoreEvent>,
 }
@@ -77,6 +90,7 @@ impl CoreFacade {
     /// Initializes the facade using `settings_path` for `AppSettings` storage.
     #[must_use]
     pub fn with_settings_path(settings_path: PathBuf) -> Self {
+        let pairing = PairingService::new(&settings_path.with_file_name(KNOWN_HOSTS_FILE));
         let store = SettingsStore::new(settings_path, None);
         let settings = store.load();
         let (events, _) = broadcast::channel(EVENT_CHANNEL_CAPACITY);
@@ -103,7 +117,7 @@ impl CoreFacade {
             store,
             state: Mutex::new(CoreState {
                 settings,
-                trusted: Vec::new(),
+                trusted: pairing.known_hosts(),
                 sources: Vec::new(),
                 active_source_id: None,
                 telemetry: StreamTelemetryDto::default(),
@@ -115,6 +129,7 @@ impl CoreFacade {
                 },
             }),
             discovery: DiscoveryService::default(),
+            pairing,
             textures: TextureSurfaceRegistry::new(),
             events,
         }
@@ -259,6 +274,35 @@ impl CoreFacade {
         })
     }
 
+    /// Connects to a host and gets the code to compare, if it is not trusted yet.
+    ///
+    /// Blocks on the network; call it off the UI thread.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FacadeError::Pairing`] when the host cannot be reached or verified.
+    pub fn begin_pairing(&self, target: &PairingTarget<'_>) -> Result<PairingStepDto, FacadeError> {
+        Ok(self.pairing.begin(target)?)
+    }
+
+    /// Confirms the code and waits for the host's user, then trusts the host.
+    ///
+    /// Blocks on a person; call it off the UI thread.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FacadeError::Pairing`] when the host declines or goes away.
+    pub fn confirm_pairing(&self) -> Result<TrustedDeviceDto, FacadeError> {
+        let host = self.pairing.confirm()?;
+        self.upsert_trusted_device(host.clone());
+        Ok(host)
+    }
+
+    /// Drops the pairing in progress.
+    pub fn cancel_pairing(&self) {
+        self.pairing.cancel();
+    }
+
     /// Adds or replaces a trusted device entry.
     pub fn upsert_trusted_device(&self, device: TrustedDeviceDto) {
         let mut guard = self.lock();
@@ -293,7 +337,8 @@ impl CoreFacade {
             return Err(FacadeError::DeviceNotFound(fingerprint.to_owned()));
         };
         device.permissions = permissions;
-        Ok(())
+        drop(guard);
+        Ok(self.pairing.update_permissions(fingerprint, permissions)?)
     }
 
     /// Marks a trusted device as revoked.
@@ -311,7 +356,8 @@ impl CoreFacade {
             return Err(FacadeError::DeviceNotFound(fingerprint.to_owned()));
         };
         device.is_revoked = true;
-        Ok(())
+        drop(guard);
+        Ok(self.pairing.revoke(fingerprint)?)
     }
 
     /// Registers a zero-copy GPU video texture surface for the Flutter viewer.

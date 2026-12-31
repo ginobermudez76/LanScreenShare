@@ -88,3 +88,30 @@ jobs:
         with:
           name: windows-installer-setup
           path: installer/output/LanScreenShare-Setup.exe
+
+  pairing-interop:
+    name: Pairing Interop (.NET host, Rust viewer)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Setup Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Build Rust viewer
+        run: cargo test --locked -p ffi_bridge --lib --no-run
+
+      - name: Pair both implementations
+        env:
+          LSS_INTEROP_REPO: ${{ github.workspace }}
+        run: dotnet test LanScreenShare.Tests --configuration Release --filter TestCategory=Interop --logger "console;verbosity=normal" -- RunConfiguration.TreatNoTestsAsError=true

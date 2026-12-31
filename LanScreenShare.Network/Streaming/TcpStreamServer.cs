@@ -4,7 +4,6 @@ using System.IO;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
-using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Channels;
@@ -285,14 +284,15 @@ namespace LanScreenShare.Network.Streaming
             var peer = CreatePeerEndpointInfo(clientId, peerCert);
             bool requireExplicitApproval = await RequiresExplicitApprovalAsync(peer.Fingerprint);
 
-            if (!await EnsureDevicePairedAsync(sslStream, peerCert, peer, linkedCts.Token))
+            // El visor de una proyección envía su invitación nada más conectar, antes de cualquier emparejamiento.
+            var (claimOk, claimedSessionId) = await TryVerifyRequiredProjectionClaimAsync(sslStream, peer.Fingerprint, linkedCts.Token);
+            if (!claimOk)
             {
                 client.Close();
                 return null;
             }
 
-            var (claimOk, claimedSessionId) = await TryVerifyRequiredProjectionClaimAsync(sslStream, peer.Fingerprint, linkedCts.Token);
-            if (!claimOk)
+            if (!await EnsureDevicePairedAsync(sslStream, peerCert, peer, linkedCts.Token))
             {
                 client.Close();
                 return null;
@@ -417,24 +417,15 @@ namespace LanScreenShare.Network.Streaming
                 return true;
 
             bool isPaired = await _pairedDeviceStore.IsDevicePairedAsync(peer.Fingerprint);
-            if (isPaired || PairingApprovalCallback == null)
+            var approvalCallback = PairingApprovalCallback;
+            if (isPaired || approvalCallback == null)
                 return true;
 
-            byte[] hostNonce = new byte[16];
-            byte[] viewerNonce = new byte[16];
-            RandomNumberGenerator.Fill(hostNonce);
-            RandomNumberGenerator.Fill(viewerNonce);
-
-            byte[] hostCertBytes = _sslServerOptions!.ServerCertificate is X509Certificate2 hostCertObj
-                ? hostCertObj.RawData
-                : Array.Empty<byte>();
-
-            var pairingCreds = new PairingCredentials(hostCertBytes, peerCert.RawData, hostNonce, viewerNonce);
-            var (_, sasFormatted) = CanonicalSasCalculator.ComputeSas(
-                CanonicalSasCalculator.CurrentProtocolVersion,
-                in pairingCreds);
-
-            bool approved = await PairingApprovalCallback(peer.Fingerprint, peer.DeviceName, sasFormatted);
+            var certificates = new PairingCertificates(sslStream.LocalCertificate!.GetRawCertData(), peerCert.RawData);
+            var exchange = new ProvisionalPairingExchange(sslStream, certificates);
+            bool approved = await exchange.RunHostAsync(
+                sasFormatted => approvalCallback(peer.Fingerprint, peer.DeviceName, sasFormatted),
+                token);
             if (!approved)
             {
                 Console.WriteLine($"[StreamServer] Emparejamiento rechazado por el anfitrión para {peer.ClientId} ({peer.Fingerprint})");

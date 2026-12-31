@@ -1,24 +1,24 @@
 //! Local mTLS identity exposed to Flutter (ADR-001). Only the public fingerprint leaves Rust.
 
+#[cfg(target_os = "macos")]
+use device_trust_app::ports::IdentityKeyStorage;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use device_trust_app::ports::IdentityMaterial;
+
 use crate::dto::LocalIdentityDto;
 use crate::facade::FacadeError;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use crate::pairing::PairingFailure;
 
-/// Loads the identity from the macOS Keychain, creating it on first use.
+/// Loads the public part of the identity, creating it on first use.
 ///
 /// # Errors
 ///
-/// Returns [`FacadeError::Identity`] when the Keychain rejects the access.
+/// Returns [`FacadeError::Identity`] when the secret store rejects the access
+/// or this platform has none wired to the bridge yet.
 #[cfg(target_os = "macos")]
 pub fn local_identity() -> Result<LocalIdentityDto, FacadeError> {
-    use std::sync::{LazyLock, Mutex, PoisonError};
-
-    use device_trust_app::ports::IdentityKeyStorage;
-
-    static STORAGE: LazyLock<Mutex<Box<dyn IdentityKeyStorage>>> =
-        LazyLock::new(|| Mutex::new(device_trust_identity::default_identity_storage()));
-
-    let storage = STORAGE.lock().unwrap_or_else(PoisonError::into_inner);
-    describe(storage.as_ref())
+    describe(storage().as_ref())
 }
 
 /// Reports that this platform has no identity store wired to the bridge yet.
@@ -33,10 +33,29 @@ pub fn local_identity() -> Result<LocalIdentityDto, FacadeError> {
     ))
 }
 
+/// Loads the certificate and private key used by mTLS, creating them on first use.
 #[cfg(target_os = "macos")]
-fn describe(
-    storage: &dyn device_trust_app::ports::IdentityKeyStorage,
-) -> Result<LocalIdentityDto, FacadeError> {
+pub(crate) fn load_material() -> Result<IdentityMaterial, PairingFailure> {
+    Ok(storage().get_or_create_identity()?)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "ios")))]
+pub(crate) fn load_material() -> Result<IdentityMaterial, PairingFailure> {
+    Err(PairingFailure::Unavailable)
+}
+
+#[cfg(target_os = "macos")]
+fn storage() -> std::sync::MutexGuard<'static, Box<dyn IdentityKeyStorage>> {
+    use std::sync::{LazyLock, Mutex, PoisonError};
+
+    static STORAGE: LazyLock<Mutex<Box<dyn IdentityKeyStorage>>> =
+        LazyLock::new(|| Mutex::new(device_trust_identity::default_identity_storage()));
+
+    STORAGE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(target_os = "macos")]
+fn describe(storage: &dyn IdentityKeyStorage) -> Result<LocalIdentityDto, FacadeError> {
     let material = storage
         .get_or_create_identity()
         .map_err(|err| FacadeError::Identity(err.to_string()))?;

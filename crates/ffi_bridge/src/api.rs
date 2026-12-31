@@ -13,9 +13,11 @@ use wireless_display_domain::mode::VirtualDisplayMode;
 
 use crate::dto::{
     CorrespondingSourceDto, DevicePermissionsDto, DiscoveredDeviceDto, LocalIdentityDto,
-    PlatformCapabilitiesDto, SasChallengeDto, TrustedDeviceDto, WirelessDisplayStatusDto,
+    PairingStepDto, PlatformCapabilitiesDto, SasChallengeDto, TrustedDeviceDto,
+    WirelessDisplayStatusDto,
 };
 use crate::facade::{CoreFacade, FacadeError};
+use crate::pairing::PairingTarget;
 use crate::texture::{GpuTextureDescriptor, default_texture_backend};
 
 static GLOBAL_CORE: OnceLock<Arc<CoreFacade>> = OnceLock::new();
@@ -121,6 +123,29 @@ pub fn compute_sas(
     credentials: &PairingCredentials<'_>,
 ) -> Result<SasChallengeDto, FacadeError> {
     core().compute_sas_challenge(peer_name, peer_fingerprint, credentials)
+}
+
+/// Connects to a host and gets the code to compare, if it is not trusted yet.
+///
+/// # Errors
+///
+/// Returns [`FacadeError::Pairing`] when the host cannot be reached or verified.
+pub fn begin_pairing(target: &PairingTarget<'_>) -> Result<PairingStepDto, FacadeError> {
+    core().begin_pairing(target)
+}
+
+/// Confirms the code and waits for the host's user, then trusts the host.
+///
+/// # Errors
+///
+/// Returns [`FacadeError::Pairing`] when the host declines or goes away.
+pub fn confirm_pairing() -> Result<TrustedDeviceDto, FacadeError> {
+    core().confirm_pairing()
+}
+
+/// Drops the pairing in progress.
+pub fn cancel_pairing() {
+    core().cancel_pairing();
 }
 
 /// Lists all trusted devices.

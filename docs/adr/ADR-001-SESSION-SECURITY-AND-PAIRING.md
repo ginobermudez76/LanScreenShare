@@ -89,15 +89,33 @@ namespace LanScreenShare.Core.Security
 Para resolver la aparente contradicción entre la validación estricta de mTLS y la necesidad de conectar un dispositivo aún no emparejado:
 
 ### 5.1 Fase A: Modo de Emparejamiento Provisional (`ProvisionalPairing`)
-1. **Intención de Emparejamiento:** El visor inicia la conexión al puerto 5001 marcando el prefijo de intención de emparejamiento.
+1. **Inicio por el anfitrión:** El visor se conecta al puerto 5001 sin saber si el anfitrión ya confía en él. Si no confía, el anfitrión abre el emparejamiento con el mensaje `PROVISIONAL_PAIRING` en lugar de `SESSION_OK`. En las sesiones de proyección, la invitación (`PROJECTION_CLAIM`) se valida antes de emparejar.
 2. **mTLS Mutuo Obligatorio:**
    * Ambos extremos (anfitrión y visor) deben presentar sus respectivos certificados X.509 y completar el intercambio TLS 1.3 `CertificateVerify` que demuestra criptográficamente la posesión de las claves privadas.
    * `RemoteCertificateValidationCallback` valida vigencia de fechas, extensiones EKU y longitud de clave del certificado presentado, pero **no exige que la huella esté en `IPairedDeviceStore`**.
 3. **Restricción Absoluta de Capacidades:**
    * La sesión se crea con estado `SessionState.ProvisionalPairing`.
    * **Cero streaming de vídeo, cero audio, cero control remoto.**
-   * Los únicos mensajes procesados son `PAIRING_INIT`, `PAIRING_CHALLENGE`, `PAIRING_CONFIRM`, `PAIRING_ABORT`.
-4. **Protección contra DoS y Ataques de Fuerza Bruta en Emparejamiento:**
+   * Los únicos mensajes procesados son `PROVISIONAL_PAIRING` (con las etapas del punto 4) y `ERROR`.
+4. **Intercambio de Nonces con Compromiso Previo (*hash commitment*):**
+
+   | Paso | Sentido | `PairingStage` | Contenido |
+   | :--- | :--- | :--- | :--- |
+   | 1 | Anfitrión → visor | `COMMIT` | `PairingCommitment`: compromiso con $N_{\text{Host}}$ |
+   | 2 | Visor → anfitrión | `NONCE` | `PairingNonce`: $N_{\text{Viewer}}$ |
+   | 3 | Anfitrión → visor | `REVEAL` | `PairingNonce`: $N_{\text{Host}}$; el visor lo contrasta con el compromiso |
+   | 4 | — | — | Cada extremo calcula el SAS (sección 6) y ambos usuarios lo comparan |
+   | 5 | Visor → anfitrión | `CONFIRM` o `ABORT` | Decisión del usuario del visor, sin el código |
+   | 6 | Anfitrión → visor | — | `SESSION_OK` si su usuario aprobó y recibió `CONFIRM`; `ERROR` en otro caso |
+
+   $$\text{Commitment} = \text{SHA256}(\text{"LanScreenShare-Commit-v1"} \parallel \text{uint32}(1) \parallel \text{SHA256}(C_{\text{Host}}) \parallel \text{SHA256}(C_{\text{Viewer}}) \parallel N_{\text{Host}})$$
+
+   * Los nonces y el compromiso viajan en hexadecimal dentro de la trama JSON de la sección 11.
+   * **Por qué hace falta:** con solo 20 bits de SAS, quien conozca ambos nonces antes de enviar el suyo puede probar valores hasta que los códigos de los dos extremos coincidan. El compromiso obliga a fijar $N_{\text{Host}}$ antes de ver $N_{\text{Viewer}}$, de modo que un intermediario solo dispone de un intento a ciegas.
+   * El anfitrión no registra al visor hasta tener su propia aprobación **y** el `CONFIRM`. El visor no acepta `SESSION_OK` de un anfitrión cuya huella no haya verificado.
+   * El visor guarda los anfitriones verificados aparte de los dispositivos autorizados a conectarse a él: verificar un anfitrión no le concede ningún acceso.
+   * **Compatibilidad:** los visores anteriores rechazan `COMMIT` y muestran su `ErrorMessage`, que pide actualizar. Los dispositivos ya emparejados no cambian.
+5. **Protección contra DoS y Ataques de Fuerza Bruta en Emparejamiento:**
    * **Cola de solicitudes pendientes:** Se admiten hasta 3 solicitudes de emparejamiento provisional simultáneas en cola de espera.
    * **Timeout de Inactividad:** 30 segundos por solicitud; si el cliente no responde, el socket se libera.
    * **Rate Limiting Acumulativo y Enfriamiento (Backoff):** Máximo 3 intentos de emparejamiento fallidos consecutivos en un periodo de 15 minutos por subred / dispositivo. Tras el tercer fallo, la dirección entra en un periodo de bloqueo temporal de 10 minutos.
@@ -125,7 +143,7 @@ Para evitar cualquier ambigüedad de serialización o problemas de interoperabil
 $$\text{CanonicalTranscript} = \text{DomainTag} \parallel \text{ProtocolVersion} \parallel \text{HostRole} \parallel \text{HostCertLen} \parallel \text{DER}(C_{\text{Host}}) \parallel \text{ViewerRole} \parallel \text{ViewerCertLen} \parallel \text{DER}(C_{\text{Viewer}}) \parallel N_{\text{Host}} \parallel N_{\text{Viewer}}$$
 
 #### Detalle de Campos y Codificación
-1. **DomainTag:** Cadena UTF-8 fija de 24 bytes: `"LanScreenShare-Pairing-v1"`.
+1. **DomainTag:** Cadena UTF-8 fija de 25 bytes: `"LanScreenShare-Pairing-v1"`.
 2. **ProtocolVersion:** Entero de 4 bytes en Big-Endian: `uint32(1)`.
 3. **HostRole:** Byte literal: `0x01` (`'H'`).
 4. **HostCertLen:** Entero de 4 bytes en Big-Endian con la longitud en bytes del certificado del anfitrión.
@@ -247,5 +265,6 @@ flowchart TD
 * Pruebas de interoperabilidad con vectores de prueba comunes para la serialización de la transcripción en futuras plataformas.
 
 ### Riesgos Residuales
+* **Visor .NET sin fijación del anfitrión:** el visor de escritorio .NET verifica el código cuando el anfitrión lo pide, pero todavía acepta `SESSION_OK` de un anfitrión que nunca verificó. El visor Rust/Flutter lo rechaza.
 * **Límite de resolución humana:** Un código de 6 dígitos ofrece protección probabilística ($10^{-6}$ por intento); su seguridad descansa en la verificación atenta del usuario y en el bloqueo temporal por rate limiting tras 3 fallos consecutivos.
 * **Pérdida de clave DPAPI:** Si el anfitrión corrompe su perfil de Windows, requerirá restablecer manualmente su identidad, exigiendo un nuevo emparejamiento con sus visores.

@@ -65,6 +65,8 @@ wireless_display_domain = { path = "contexts/wireless_display/domain" }
 device_discovery_domain = { path = "contexts/device_discovery/domain" }
 device_discovery_network = { path = "contexts/device_discovery/adapters/network" }
 file_transfer_domain = { path = "contexts/file_transfer/domain" }
+device_trust_json_store = { path = "contexts/device_trust/adapters/json_store" }
+screen_sharing_network = { path = "contexts/screen_sharing/adapters/network" }
 device_trust_identity = { path = "contexts/device_trust/adapters/identity" }
 sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
