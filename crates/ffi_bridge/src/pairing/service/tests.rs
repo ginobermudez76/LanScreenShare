@@ -263,3 +263,51 @@ fn unusable_targets_are_reported() {
         Err(PairingFailure::HostUnreachable)
     );
 }
+
+/// Starts a pairing with the .NET host and prints the code for it to compare.
+fn begin_with_dotnet_host(
+    service: &PairingService,
+    viewer: &IdentityMaterial,
+) -> Option<SasChallengeDto> {
+    let port = std::env::var("LSS_INTEROP_HOST_PORT").unwrap();
+    let target = PairingTarget {
+        ip: "127.0.0.1",
+        port: port.parse().unwrap(),
+        name: "PC-DOTNET",
+    };
+    let step = service
+        .begin_with_identity(&target, viewer.clone())
+        .unwrap();
+    if let Some(challenge) = &step.challenge {
+        println!("viewer-code={}", challenge.sas_code);
+    }
+    step.challenge
+}
+
+/// Viewer half of `DotNetRustPairingInteropTests`, whose host approves the
+/// first and third codes and rejects the second one.
+#[test]
+#[ignore = "needs the .NET host started by DotNetRustPairingInteropTests"]
+fn pairs_with_the_dotnet_host() {
+    let temp = TempHosts::new("dotnet");
+    let service = temp.service();
+    let viewer = identity("rust-viewer");
+
+    begin_with_dotnet_host(&service, &viewer).unwrap();
+    service.cancel();
+
+    begin_with_dotnet_host(&service, &viewer).unwrap();
+    // The host may close the connection before its explanation can be read.
+    assert!(matches!(
+        service.confirm(),
+        Err(PairingFailure::Rejected(_) | PairingFailure::Interrupted)
+    ));
+    assert_eq!(service.known_hosts().len(), 0);
+
+    begin_with_dotnet_host(&service, &viewer).unwrap();
+    let trusted = service.confirm().unwrap();
+    assert_eq!(service.known_hosts(), vec![trusted]);
+
+    // Both ends know each other now, so there is no code to compare.
+    assert!(begin_with_dotnet_host(&service, &viewer).is_none());
+}
