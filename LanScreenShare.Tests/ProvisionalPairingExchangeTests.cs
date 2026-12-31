@@ -189,10 +189,8 @@ public sealed class ProvisionalPairingExchangeTests
                     PairingCommitment.Compute(SampleCertificates.HostDer, SampleCertificates.ViewerDer, committed))
             };
             bool codeShown = false;
-            var viewerTask = ProvisionalPairingExchange.RunViewerAsync(
-                viewer.GetStream(),
+            var viewerTask = new ProvisionalPairingExchange(viewer.GetStream(), SampleCertificates).RunViewerAsync(
                 commit,
-                SampleCertificates,
                 _ => Task.FromResult(codeShown = true),
                 cts.Token);
 
@@ -228,9 +226,8 @@ public sealed class ProvisionalPairingExchangeTests
                 PairingNonce = nonce
             }, cts.Token);
 
-            await Assert.ThrowsExceptionAsync<InvalidDataException>(() => ProvisionalPairingExchange.RunHostAsync(
-                host.GetStream(),
-                SampleCertificates,
+            var exchange = new ProvisionalPairingExchange(host.GetStream(), SampleCertificates);
+            await Assert.ThrowsExceptionAsync<InvalidDataException>(() => exchange.RunHostAsync(
                 _ => Task.FromResult(codeShown = true),
                 cts.Token));
             Assert.IsFalse(codeShown);

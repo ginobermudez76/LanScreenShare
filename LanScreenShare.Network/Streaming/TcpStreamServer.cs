@@ -422,9 +422,8 @@ namespace LanScreenShare.Network.Streaming
                 return true;
 
             var certificates = new PairingCertificates(sslStream.LocalCertificate!.GetRawCertData(), peerCert.RawData);
-            bool approved = await ProvisionalPairingExchange.RunHostAsync(
-                sslStream,
-                certificates,
+            var exchange = new ProvisionalPairingExchange(sslStream, certificates);
+            bool approved = await exchange.RunHostAsync(
                 sasFormatted => approvalCallback(peer.Fingerprint, peer.DeviceName, sasFormatted),
                 token);
             if (!approved)

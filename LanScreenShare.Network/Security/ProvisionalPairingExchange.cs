@@ -17,7 +17,7 @@ public sealed record PairingCertificates(byte[] HostDer, byte[] ViewerDer);
 /// COMMIT → NONCE → REVEAL y, tras comparar el código, CONFIRM o ABORT del visor.
 /// El código SAS nunca viaja por la red: cada extremo lo calcula por su cuenta.
 /// </summary>
-public static class ProvisionalPairingExchange
+public sealed class ProvisionalPairingExchange(Stream stream, PairingCertificates certificates)
 {
     public const string MessageType = "PROVISIONAL_PAIRING";
     public const string StageCommit = "COMMIT";
@@ -32,11 +32,7 @@ public static class ProvisionalPairingExchange
     /// <summary>
     /// Lado anfitrión: devuelve true solo si el usuario local aprueba el código y el visor también lo confirma.
     /// </summary>
-    public static async Task<bool> RunHostAsync(
-        Stream stream,
-        PairingCertificates certificates,
-        Func<string, Task<bool>> approveSas,
-        CancellationToken ct)
+    public async Task<bool> RunHostAsync(Func<string, Task<bool>> approveSas, CancellationToken ct)
     {
         byte[] hostNonce = RandomNumberGenerator.GetBytes(CanonicalSasCalculator.NonceLength);
         byte[] commitment = PairingCommitment.Compute(certificates.HostDer, certificates.ViewerDer, hostNonce);
@@ -48,10 +44,10 @@ public static class ProvisionalPairingExchange
             ErrorMessage = OutdatedViewerMessage
         }, ct);
 
-        byte[] viewerNonce = await ReadNonceAsync(stream, StageNonce, ct);
-        await WriteStageAsync(stream, StageReveal, hostNonce, ct);
+        byte[] viewerNonce = await ReadNonceAsync(StageNonce, ct);
+        await WriteStageAsync(StageReveal, hostNonce, ct);
 
-        if (!await approveSas(ComputeSas(certificates, hostNonce, viewerNonce)))
+        if (!await approveSas(ComputeSas(hostNonce, viewerNonce)))
             return false;
 
         var decision = await SessionHandshakeMessage.ReadAsync(stream, ct);
@@ -61,10 +57,8 @@ public static class ProvisionalPairingExchange
     /// <summary>
     /// Lado visor: verifica el compromiso del anfitrión y pide al usuario local que compare el código.
     /// </summary>
-    public static async Task<bool> RunViewerAsync(
-        Stream stream,
+    public async Task<bool> RunViewerAsync(
         SessionHandshakeMessage commit,
-        PairingCertificates certificates,
         Func<string, Task<bool>> confirmSas,
         CancellationToken ct)
     {
@@ -72,30 +66,30 @@ public static class ProvisionalPairingExchange
             throw new InvalidDataException("El anfitrión inició el emparejamiento con una etapa inesperada.");
 
         byte[] viewerNonce = RandomNumberGenerator.GetBytes(CanonicalSasCalculator.NonceLength);
-        await WriteStageAsync(stream, StageNonce, viewerNonce, ct);
-        byte[] hostNonce = await ReadNonceAsync(stream, StageReveal, ct);
+        await WriteStageAsync(StageNonce, viewerNonce, ct);
+        byte[] hostNonce = await ReadNonceAsync(StageReveal, ct);
 
-        VerifyCommitment(commit, certificates, hostNonce);
+        VerifyCommitment(commit, hostNonce);
 
-        bool confirmed = await confirmSas(ComputeSas(certificates, hostNonce, viewerNonce));
-        await WriteStageAsync(stream, confirmed ? StageConfirm : StageAbort, [], ct);
+        bool confirmed = await confirmSas(ComputeSas(hostNonce, viewerNonce));
+        await WriteStageAsync(confirmed ? StageConfirm : StageAbort, [], ct);
         return confirmed;
     }
 
-    private static void VerifyCommitment(SessionHandshakeMessage commit, PairingCertificates certificates, byte[] hostNonce)
+    private void VerifyCommitment(SessionHandshakeMessage commit, byte[] hostNonce)
     {
         byte[] expected = PairingCommitment.Compute(certificates.HostDer, certificates.ViewerDer, hostNonce);
         if (!expected.AsSpan().SequenceEqual(DecodeHex(commit.PairingCommitment)))
             throw new InvalidDataException("El anfitrión cambió su nonce de emparejamiento: posible intermediario en la red.");
     }
 
-    private static string ComputeSas(PairingCertificates certificates, byte[] hostNonce, byte[] viewerNonce)
+    private string ComputeSas(byte[] hostNonce, byte[] viewerNonce)
     {
         var credentials = new PairingCredentials(certificates.HostDer, certificates.ViewerDer, hostNonce, viewerNonce);
         return CanonicalSasCalculator.ComputeSas(CanonicalSasCalculator.CurrentProtocolVersion, in credentials).FormattedCode;
     }
 
-    private static Task WriteStageAsync(Stream stream, string stage, byte[] nonce, CancellationToken ct) =>
+    private Task WriteStageAsync(string stage, byte[] nonce, CancellationToken ct) =>
         SessionHandshakeMessage.WriteAsync(stream, new SessionHandshakeMessage
         {
             Type = MessageType,
@@ -103,7 +97,7 @@ public static class ProvisionalPairingExchange
             PairingNonce = Convert.ToHexString(nonce)
         }, ct);
 
-    private static async Task<byte[]> ReadNonceAsync(Stream stream, string stage, CancellationToken ct)
+    private async Task<byte[]> ReadNonceAsync(string stage, CancellationToken ct)
     {
         var message = await SessionHandshakeMessage.ReadAsync(stream, ct);
         if (!IsStage(message, stage))

@@ -147,10 +147,9 @@ namespace LanScreenShare.Network.Streaming
             string hostName = hostCert.GetNameInfo(X509NameType.SimpleName, false);
             var certificates = new PairingCertificates(hostCert.RawData, sslStream.LocalCertificate!.GetRawCertData());
 
-            bool confirmed = await ProvisionalPairingExchange.RunViewerAsync(
-                sslStream,
+            var exchange = new ProvisionalPairingExchange(sslStream, certificates);
+            bool confirmed = await exchange.RunViewerAsync(
                 commit,
-                certificates,
                 sasFormatted => confirmCallback(fingerprint, hostName, sasFormatted),
                 token);
             if (!confirmed)
