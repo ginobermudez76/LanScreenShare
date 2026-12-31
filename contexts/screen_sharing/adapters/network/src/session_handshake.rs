@@ -8,6 +8,8 @@
 //! - viewer → host (optional): `PROJECTION_CLAIM` with an invitation token;
 //! - host → viewer: `SESSION_OK` with session id, channel tokens, host
 //!   fingerprint and effective permissions, or `ERROR` with a message.
+//!
+//! An unpaired viewer gets `PROVISIONAL_PAIRING` first (see [`crate::pairing`]).
 
 use device_trust_domain::handshake::{
     MAX_SIGNALING_PAYLOAD_BYTES, SessionHandshakeMessage, message_type,
@@ -26,6 +28,10 @@ pub enum HandshakeError {
     Rejected(String),
     /// The host answered with an unexpected message type.
     UnexpectedMessageType(String),
+    /// The peer broke the pairing exchange.
+    InvalidPairing(&'static str),
+    /// The user on the other end rejected the code.
+    PairingAborted,
 }
 
 impl std::fmt::Display for HandshakeError {
@@ -37,6 +43,8 @@ impl std::fmt::Display for HandshakeError {
             Self::UnexpectedMessageType(message_type) => {
                 write!(f, "unexpected handshake message type: {message_type}")
             }
+            Self::InvalidPairing(reason) => write!(f, "invalid pairing exchange: {reason}"),
+            Self::PairingAborted => f.write_str("pairing aborted by the viewer"),
         }
     }
 }

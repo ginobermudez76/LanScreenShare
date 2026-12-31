@@ -2,10 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lan_screen_share_client/bridge/core_bridge.dart';
 import 'package:lan_screen_share_client/bridge/native_ffi_bridge.dart';
 import 'package:lan_screen_share_client/main.dart';
-import 'package:lan_screen_share_client/models/core_models.dart';
 import 'package:lan_screen_share_client/state/app_controller.dart';
 
 const Map<String, Object?> _host = <String, Object?>{
@@ -84,21 +82,6 @@ void main() {
     expect(core.ops.last, 'stop_discovery');
   });
 
-  testWidgets('Connecting never shows an unverified SAS code', (WidgetTester tester) async {
-    final _FakeCore core = _FakeCore()..devices = <Map<String, Object?>>[_host];
-    final AppController controller = await _pumpApp(tester, core);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-
-    await tester.tap(find.text('Conectar'));
-    await tester.pump();
-
-    expect(find.textContaining('todavía no está disponible'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(controller.isViewing, isFalse);
-    controller.dispose();
-  });
-
   testWidgets('A busy discovery port is reported and can be retried', (WidgetTester tester) async {
     final _FakeCore core = _FakeCore()..portBusy = true;
     final AppController controller = await _pumpApp(tester, core);
@@ -119,10 +102,6 @@ void main() {
     expect(bridge.listCaptureSources(), isEmpty);
     expect(bridge.listFileTransfers(), isEmpty);
     expect(bridge.currentTelemetry().connectedViewers, 0);
-    expect(
-      () => bridge.computeSasChallenge(const DiscoveredDevice(name: 'X', ipAddress: '10.0.0.1')),
-      throwsA(isA<PairingUnavailableException>()),
-    );
     bridge.dispose();
   });
 }

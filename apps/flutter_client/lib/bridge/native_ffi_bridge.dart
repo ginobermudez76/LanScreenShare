@@ -171,12 +171,66 @@ class NativeFfiCoreBridge implements CoreBridge {
   }
 
   @override
-  SasChallenge computeSasChallenge(DiscoveredDevice device) {
-    // The core has no pairing handshake yet, so there is no real code to show.
-    throw const PairingUnavailableException(
-      'El emparejamiento seguro todavía no está disponible en esta versión.',
+  bool get supportsLiveViewing => false;
+
+  @override
+  Future<SasChallenge?> beginPairing(DiscoveredDevice device) async {
+    final Object? step = await _invokePairing(<String, Object?>{
+      'op': 'begin_pairing',
+      'ip': device.ipAddress,
+      'stream_port': device.streamPort,
+      'name': device.name,
+    });
+    if (step is! Map<String, Object?>) {
+      throw const PairingException(_unknownPairingError);
+    }
+    final Object? challenge = step['challenge'];
+    if (challenge is! Map<String, Object?>) {
+      return null;
+    }
+    return SasChallenge(
+      peerName: (challenge['peer_name'] as String?) ?? device.name,
+      peerFingerprint: (challenge['peer_fingerprint'] as String?) ?? '',
+      sasCode: (challenge['sas_code'] as String?) ?? '',
     );
   }
+
+  @override
+  Future<void> confirmPairing() => _invokePairing(<String, Object?>{'op': 'confirm_pairing'});
+
+  @override
+  Future<void> cancelPairing() => _invokePairing(<String, Object?>{'op': 'cancel_pairing'});
+
+  /// Pairing waits for the network and for people, so it never runs on the UI isolate.
+  Future<Object?> _invokePairing(Map<String, Object?> payload) async {
+    try {
+      return _unwrap(await _transport.callJsonInBackground(jsonEncode(payload)));
+    } on FormatException catch (err) {
+      throw PairingException(_pairingMessages[err.message] ?? err.message);
+    }
+  }
+
+  static const String _unknownPairingError = 'El emparejamiento falló por un motivo desconocido.';
+
+  /// Texts for the codes of `PairingFailure` in `crates/ffi_bridge`.
+  static const Map<String, String> _pairingMessages = <String, String>{
+    'pairing_unavailable':
+        'El emparejamiento seguro todavía no está disponible en esta plataforma.',
+    'pairing_invalid_address': 'La dirección IP del equipo no es válida.',
+    'pairing_host_unreachable':
+        'No se pudo conectar con el equipo. Comprueba que esté compartiendo pantalla y en la misma red.',
+    'pairing_host_revoked': 'Revocaste la confianza en este equipo.',
+    'pairing_unverified_host':
+        'El equipo aceptó la conexión sin mostrar un código. Actualiza LanScreenShare en él, '
+            'quita este dispositivo de su lista de confianza y vuelve a intentarlo.',
+    'pairing_incompatible_host':
+        'El equipo usa una versión de LanScreenShare que no es compatible.',
+    'pairing_tampered':
+        'La conexión no es segura: alguien podría estar interceptándola. No se emparejó el equipo.',
+    'pairing_interrupted': 'El otro equipo rechazó o cerró la conexión.',
+    'pairing_timed_out': 'El otro equipo no respondió a tiempo.',
+    'pairing_not_started': 'El emparejamiento ya no está activo. Vuelve a intentarlo.',
+  };
 
   @override
   List<TrustedDevice> listTrustedDevices() {

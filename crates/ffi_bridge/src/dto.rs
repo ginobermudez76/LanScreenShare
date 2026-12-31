@@ -115,6 +115,13 @@ pub struct SasChallengeDto {
     pub sas_code: String,
 }
 
+/// Outcome of asking a host for a connection.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PairingStepDto {
+    /// Code to compare, or `None` when both devices already trust each other.
+    pub challenge: Option<SasChallengeDto>,
+}
+
 /// Selectable monitor or application window capture source.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptureSourceDto {

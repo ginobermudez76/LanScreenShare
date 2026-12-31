@@ -27,6 +27,9 @@ public sealed class SessionHandshakeMessage
     public bool AllowSourceSwitch { get; set; } = true;
     public bool AllowFileTransfer { get; set; } = true;
     public bool AllowClipboardSync { get; set; } = true;
+    public string PairingStage { get; set; } = string.Empty; // Etapas en ProvisionalPairingExchange
+    public string PairingCommitment { get; set; } = string.Empty;
+    public string PairingNonce { get; set; } = string.Empty;
 
     public EffectiveSessionPermissions GetEffectivePermissions() => new()
     {

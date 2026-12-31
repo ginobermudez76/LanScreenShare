@@ -163,6 +163,7 @@ namespace LanScreenShare.Desktop
             };
 
             _streamClient = new TcpStreamClient();
+            _streamClient.PairingConfirmationCallback = (_, hostName, sasFormatted) => RequestPairingApprovalAsync(hostName, sasFormatted);
             _streamClient.FrameReceived += StreamClient_FrameReceived;
             _streamClient.StatusChanged += StreamClient_StatusChanged;
             _streamClient.PermissionsUpdated += StreamClient_PermissionsUpdated;

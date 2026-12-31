@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
 using LanScreenShare.Core.Interfaces;
@@ -30,6 +31,11 @@ namespace LanScreenShare.Network.Streaming
         public event EventHandler<string>? StatusChanged;
         public event EventHandler<StreamTelemetry>? TelemetryUpdated;
         public event EventHandler<EffectiveSessionPermissions>? PermissionsUpdated;
+
+        /// <summary>
+        /// Pide al usuario que compare el código SAS (huella, nombre del anfitrión, código). Sin él no se puede emparejar.
+        /// </summary>
+        public Func<string, string, string, Task<bool>>? PairingConfirmationCallback { get; set; }
 
         public bool IsConnected => _client != null && _client.Connected && _stream != null;
         public SessionHandshakeMessage? ActiveSessionHandshake { get; private set; }
@@ -114,6 +120,11 @@ namespace LanScreenShare.Network.Streaming
             }
 
             var handshake = await SessionHandshakeMessage.ReadAsync(sslStream, linkedCts.Token);
+            if (handshake.Type == ProvisionalPairingExchange.MessageType)
+            {
+                handshake = await PairWithHostAsync(sslStream, handshake, linkedCts.Token);
+            }
+
             if (handshake.Type != "SESSION_OK")
             {
                 throw new InvalidOperationException($"Sesión rechazada por el anfitrión: {handshake.ErrorMessage}");
@@ -121,6 +132,31 @@ namespace LanScreenShare.Network.Streaming
 
             ActiveSessionHandshake = handshake;
             return sslStream;
+        }
+
+        private async Task<SessionHandshakeMessage> PairWithHostAsync(
+            SslStream sslStream,
+            SessionHandshakeMessage commit,
+            CancellationToken token)
+        {
+            var confirmCallback = PairingConfirmationCallback
+                ?? throw new InvalidOperationException("El anfitrión exige emparejar este equipo y no hay forma de mostrar el código.");
+
+            using var hostCert = new X509Certificate2(sslStream.RemoteCertificate!);
+            string fingerprint = TlsConfigurationHelper.ComputeFingerprint(hostCert);
+            string hostName = hostCert.GetNameInfo(X509NameType.SimpleName, false);
+            var certificates = new PairingCertificates(hostCert.RawData, sslStream.LocalCertificate!.GetRawCertData());
+
+            bool confirmed = await ProvisionalPairingExchange.RunViewerAsync(
+                sslStream,
+                commit,
+                certificates,
+                sasFormatted => confirmCallback(fingerprint, hostName, sasFormatted),
+                token);
+            if (!confirmed)
+                throw new InvalidOperationException("Emparejamiento cancelado: el código no se confirmó en este equipo.");
+
+            return await SessionHandshakeMessage.ReadAsync(sslStream, token);
         }
 
         private sealed class FrameTrackingState

@@ -21,6 +21,7 @@ class AppController extends ChangeNotifier {
   late final StreamSubscription<void> _discoverySubscription;
   late AppSettingsModel _settings;
   String? _selectedSourceId;
+  bool _disposed = false;
   bool _isHosting = false;
   bool _isViewing = false;
   bool _remoteControlEnabled = false;
@@ -28,6 +29,7 @@ class AppController extends ChangeNotifier {
   int _textureId = 0;
   String? _lastError;
   String? _discoveryError;
+  String? _pairingIp;
 
   /// Loaded once, the first time a view asks for it.
   late final Future<String?> localFingerprint = _bridge.localFingerprint();
@@ -75,7 +77,39 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  SasChallenge startPairingSas(DiscoveredDevice device) => _bridge.computeSasChallenge(device);
+  /// Address of the device being contacted, or `null` when there is none.
+  String? get pairingIp => _pairingIp;
+
+  bool get supportsLiveViewing => _bridge.supportsLiveViewing;
+
+  /// See [CoreBridge.beginPairing].
+  Future<SasChallenge?> beginPairing(DiscoveredDevice device) async {
+    _setPairingIp(device.ipAddress);
+    try {
+      return await _bridge.beginPairing(device);
+    } finally {
+      _setPairingIp(null);
+    }
+  }
+
+  /// See [CoreBridge.confirmPairing].
+  Future<void> confirmPairing() async {
+    await _bridge.confirmPairing();
+    _notifyIfActive();
+  }
+
+  Future<void> cancelPairing() => _bridge.cancelPairing();
+
+  void _setPairingIp(String? ip) {
+    _pairingIp = ip;
+    _notifyIfActive();
+  }
+
+  void _notifyIfActive() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   void connectViewer(DiscoveredDevice device) {
     _connectedPeerIp = device.ipAddress;
@@ -146,6 +180,7 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     unawaited(_discoverySubscription.cancel());
     _bridge.dispose();
     super.dispose();

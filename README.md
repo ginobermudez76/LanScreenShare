@@ -86,7 +86,7 @@ La salida se genera en `installer\output\LanScreenShare-Setup.exe`. Si necesitas
 
 ### App de escritorio para macOS (en desarrollo)
 
-Requiere macOS 13 o posterior, Xcode, Rust (`rustup`) y Flutter `3.50.3`. La app abre la interfaz con el núcleo Rust y guarda la identidad del equipo en el Keychain y descubre anfitriones en la LAN; el emparejamiento SAS (issue `#78`), la captura, el audio y el control remoto (issues `#86` y `#87`) siguen pendientes.
+Requiere macOS 13 o posterior, Xcode, Rust (`rustup`) y Flutter `3.50.3`. La app abre la interfaz con el núcleo Rust, guarda la identidad del equipo en el Keychain, descubre anfitriones en la LAN y se empareja con ellos mediante el código SAS; la captura, el audio y el control remoto (issues `#86` y `#87`) siguen pendientes.
 
 ```bash
 packaging/macos/package-macos.sh

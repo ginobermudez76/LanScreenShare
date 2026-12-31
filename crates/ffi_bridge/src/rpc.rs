@@ -9,6 +9,7 @@ use wireless_display_domain::mode::VirtualDisplayMode;
 
 use crate::api;
 use crate::dto::DevicePermissionsDto;
+use crate::pairing::PairingTarget;
 
 /// Transmission preset wire variant accepted by JSON-RPC.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -66,6 +67,19 @@ pub enum RpcRequest {
     StopDiscovery,
     /// Lists discovered and manual devices.
     ListDiscoveredDevices,
+    /// Connects to a host and returns the code to compare (blocking).
+    BeginPairing {
+        /// Target IPv4/IPv6 address.
+        ip: String,
+        /// Stream port (default 5001).
+        stream_port: u16,
+        /// Name shown in the device list.
+        name: String,
+    },
+    /// Confirms the code and waits for the host's user (blocking).
+    ConfirmPairing,
+    /// Drops the pairing in progress.
+    CancelPairing,
     /// Lists trusted devices.
     ListTrustedDevices,
     /// Updates granular permissions for one trusted device.
@@ -138,6 +152,20 @@ fn handle_request(request: RpcRequest) -> String {
             ok_json(())
         }
         RpcRequest::ListDiscoveredDevices => ok_json(api::list_discovered_devices()),
+        RpcRequest::BeginPairing {
+            ip,
+            stream_port,
+            name,
+        } => result_json(api::begin_pairing(&PairingTarget {
+            ip: &ip,
+            port: stream_port,
+            name: &name,
+        })),
+        RpcRequest::ConfirmPairing => result_json(api::confirm_pairing()),
+        RpcRequest::CancelPairing => {
+            api::cancel_pairing();
+            ok_json(())
+        }
         RpcRequest::ListTrustedDevices => ok_json(api::list_trusted_devices()),
         RpcRequest::UpdateDevicePermissions {
             fingerprint,

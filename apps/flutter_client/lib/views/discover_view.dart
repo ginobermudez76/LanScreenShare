@@ -36,20 +36,48 @@ class _DiscoverViewState extends State<DiscoverView> {
   }
 
   Future<void> _pairAndConnect(DiscoveredDevice device) async {
-    final SasChallenge challenge;
     try {
-      challenge = widget.controller.startPairingSas(device);
-    } on PairingUnavailableException catch (err) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err.message)));
+      final SasChallenge? challenge = await widget.controller.beginPairing(device);
+      if (challenge != null && !await _compareCodes(challenge)) {
+        await widget.controller.cancelPairing();
+        return;
+      }
+    } on PairingException catch (err) {
+      _showMessage(err.message);
       return;
     }
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => SasVerificationDialog(challenge: challenge),
-    );
-    if (confirmed == true) {
+    if (!mounted) {
+      return;
+    }
+    if (widget.controller.supportsLiveViewing) {
       widget.controller.connectViewer(device);
       widget.onOpenViewer();
+    } else {
+      _showMessage(
+        '${device.name} es de confianza. Ver su pantalla todavía no está disponible en esta versión.',
+      );
+    }
+  }
+
+  /// Completes with `true` once both users have accepted the code.
+  Future<bool> _compareCodes(SasChallenge challenge) async {
+    if (!mounted) {
+      return false;
+    }
+    final bool? paired = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext _) => SasVerificationDialog(
+        challenge: challenge,
+        onConfirm: widget.controller.confirmPairing,
+      ),
+    );
+    return paired ?? false;
+  }
+
+  void _showMessage(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -135,8 +163,10 @@ class _DiscoverViewState extends State<DiscoverView> {
       ),
       trailing: device.isHosting
           ? FilledButton(
-              onPressed: () => _pairAndConnect(device),
-              child: const Text('Conectar'),
+              onPressed: widget.controller.pairingIp == null ? () => _pairAndConnect(device) : null,
+              child: Text(
+                widget.controller.pairingIp == device.ipAddress ? 'Conectando…' : 'Conectar',
+              ),
             )
           : const Text('Pantalla inalámbrica'),
     );

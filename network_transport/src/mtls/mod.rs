@@ -78,6 +78,20 @@ fn crypto_provider() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
 
+/// Fills an array from the operating system's secure random generator.
+///
+/// # Errors
+///
+/// Returns [`TlsConfigError`] when the generator is unavailable.
+pub fn secure_random_bytes<const N: usize>() -> Result<[u8; N], TlsConfigError> {
+    let mut bytes = [0; N];
+    crypto_provider()
+        .secure_random
+        .fill(&mut bytes)
+        .map_err(rustls::Error::from)?;
+    Ok(bytes)
+}
+
 #[derive(Clone, Copy)]
 enum SignatureProtocol {
     Tls12,

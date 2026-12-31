@@ -8,6 +8,7 @@ pub mod dto;
 pub mod facade;
 pub mod identity;
 pub mod mobile;
+pub mod pairing;
 pub mod rpc;
 pub mod texture;
 
@@ -157,5 +158,14 @@ mod tests {
             r#"{"op":"add_manual_ip","ip":"bad-ip","stream_port":5001}"#,
         );
         assert!(bad_raw.contains(r#""ok":false"#));
+    }
+
+    #[test]
+    fn json_rpc_reports_that_there_is_no_pairing_to_confirm() {
+        let cancelled = crate::rpc::dispatch_json_command(r#"{"op":"cancel_pairing"}"#);
+        assert!(cancelled.contains(r#""ok":true"#));
+
+        let confirmed = crate::rpc::dispatch_json_command(r#"{"op":"confirm_pairing"}"#);
+        assert!(confirmed.contains("pairing_not_started"));
     }
 }

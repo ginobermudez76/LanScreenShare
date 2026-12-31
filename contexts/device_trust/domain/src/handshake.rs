@@ -24,6 +24,20 @@ pub mod message_type {
     pub const ERROR: &str = "ERROR";
 }
 
+/// Known `PairingStage` values of a `PROVISIONAL_PAIRING` message, in order.
+pub mod pairing_stage {
+    /// Host to viewer: commitment to the host nonce.
+    pub const COMMIT: &str = "COMMIT";
+    /// Viewer to host: viewer nonce.
+    pub const NONCE: &str = "NONCE";
+    /// Host to viewer: host nonce, checked against the commitment.
+    pub const REVEAL: &str = "REVEAL";
+    /// Viewer to host: its user confirmed that the codes match.
+    pub const CONFIRM: &str = "CONFIRM";
+    /// Viewer to host: its user rejected the code.
+    pub const ABORT: &str = "ABORT";
+}
+
 /// Handshake message exchanged over the video/session channel.
 #[allow(clippy::struct_excessive_bools)] // mirrors the wire permission flags
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,6 +68,12 @@ pub struct SessionHandshakeMessage {
     pub allow_file_transfer: bool,
     /// Whether clipboard sync is allowed.
     pub allow_clipboard_sync: bool,
+    /// Step of the pairing exchange, one of [`pairing_stage`].
+    pub pairing_stage: String,
+    /// Hexadecimal commitment to the host nonce (`COMMIT`).
+    pub pairing_commitment: String,
+    /// Hexadecimal nonce (`NONCE` and `REVEAL`).
+    pub pairing_nonce: String,
 }
 
 impl Default for SessionHandshakeMessage {
@@ -72,6 +92,9 @@ impl Default for SessionHandshakeMessage {
             allow_source_switch: true,
             allow_file_transfer: true,
             allow_clipboard_sync: true,
+            pairing_stage: String::new(),
+            pairing_commitment: String::new(),
+            pairing_nonce: String::new(),
         }
     }
 }
@@ -113,7 +136,8 @@ mod tests {
                 r#"{"Type":"SESSION_OK","SessionId":"","AudioToken":"","ControlToken":"","#,
                 r#""FileTransferToken":"","ProjectionInvitationToken":"","HostFingerprint":"","#,
                 r#""ErrorMessage":"","AllowRemoteControl":true,"AllowSourceSwitch":true,"#,
-                r#""AllowFileTransfer":true,"AllowClipboardSync":true}"#
+                r#""AllowFileTransfer":true,"AllowClipboardSync":true,"#,
+                r#""PairingStage":"","PairingCommitment":"","PairingNonce":""}"#
             )
         );
         assert_eq!(

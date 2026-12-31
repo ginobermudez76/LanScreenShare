@@ -7,6 +7,7 @@
 pub mod channel_attachment;
 pub mod handshake;
 pub mod paired_device;
+pub mod pairing;
 pub mod permissions;
 pub mod sas;
 pub mod secure_desktop_policy;
